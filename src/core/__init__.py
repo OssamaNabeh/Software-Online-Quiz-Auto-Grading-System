@@ -1,0 +1,1 @@
+"""Core infrastructure (DatabaseConnection Singleton)."""
