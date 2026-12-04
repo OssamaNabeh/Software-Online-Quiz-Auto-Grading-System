@@ -40,6 +40,10 @@ def create_app(testing: bool = False) -> Flask:
 
     app.register_blueprint(attempt_bp)
 
+    @app.route("/", methods=["GET"])
+    def index() -> Any:
+        return redirect(url_for("demo_login_student"))
+
     @app.route("/api/health", methods=["GET"])
     def health() -> Any:
         return jsonify({"status": "ok", "db_engine": db.engine}), 200
