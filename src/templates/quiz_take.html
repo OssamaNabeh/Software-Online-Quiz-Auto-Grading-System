@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% if quiz %}{{ quiz.title }}{% else %}Take Quiz{% endif %} — Online Quiz</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/quiz_take.css') }}" />
+</head>
+<body>
+  <div class="container">
+    {% if error %}
+      <div class="alert alert-error">
+        <h2>Cannot Open Quiz</h2>
+        <p>{{ error }}</p>
+      </div>
+    {% else %}
+      <header class="quiz-header">
+        <div>
+          <h1>{{ quiz.title }}</h1>
+          {% if quiz.description %}
+            <p class="subtitle">{{ quiz.description }}</p>
+          {% endif %}
+          <span class="meta">Attempt #{{ attempt.attempt_number }}</span>
+        </div>
+
+        <div class="timer-box" id="timer-box"
+             data-attempt-id="{{ attempt.attempt_id }}"
+             data-remaining-seconds="{{ attempt.remaining_seconds }}">
+          <span class="timer-label">Time Remaining</span>
+          <strong id="countdown">--:--</strong>
+        </div>
+      </header>
+
+      <div id="status-banner" class="banner hidden"></div>
+
+      <form id="quiz-form">
+        {% for q in questions %}
+          <section class="question-card" data-qq-id="{{ q.quiz_question_id }}" data-q-type="{{ q.type }}">
+            <div class="question-top">
+              <h3>Q{{ q.position }}. {{ q.text }}</h3>
+              <div class="question-meta">
+                <span class="points">{{ q.points }} pts</span>
+                <span class="save-badge" id="save-badge-{{ q.quiz_question_id }}">
+                  {% if q.saved_options %}Saved{% else %}Not answered{% endif %}
+                </span>
+              </div>
+            </div>
+
+            <div class="options-list">
+              {% set input_type = 'checkbox' if q.type == 'MULTIPLE_SELECT' else 'radio' %}
+              {% for opt in q.options %}
+                <label class="option-item">
+                  <input
+                    type="{{ input_type }}"
+                    name="q_{{ q.quiz_question_id }}"
+                    value="{{ opt }}"
+                    class="answer-input"
+                    data-qq-id="{{ q.quiz_question_id }}"
+                    {% if opt in q.saved_options %}checked{% endif %}
+                  />
+                  <span>{{ opt }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+
+        <div class="actions">
+          <button type="submit" id="submit-btn" class="btn-submit">Submit Quiz</button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if not error %}
+    <script src="{{ url_for('static', filename='js/quiz_take.js') }}"></script>
+  {% endif %}
+</body>
+</html>
