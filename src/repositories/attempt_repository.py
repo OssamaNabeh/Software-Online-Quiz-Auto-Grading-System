@@ -94,6 +94,24 @@ class AttemptRepository:
         )
         return [QuizAttempt.from_row(r) for r in rows]
 
+    def has_valid_extended_authorization(
+        self, student_id: int, quiz_id: int, now: datetime | None = None
+    ) -> bool:
+        """SRS A-8: Check if student holds an UNUSED authorization with expires_at >= now."""
+        current = now or utc_now()
+        rows = self.db.fetchall(
+            """
+            SELECT expires_at FROM attempt_authorizations
+            WHERE quiz_id = %s AND student_id = %s AND status = 'UNUSED'
+            """,
+            (quiz_id, student_id),
+        )
+        for row in rows:
+            exp = parse_dt(row.get("expires_at"))
+            if exp is not None and current <= exp:
+                return True
+        return False
+
     def start_or_resume_atomic(
         self,
         student_id: int,
@@ -146,7 +164,7 @@ class AttemptRepository:
 
                 if valid_auth is None:
                     raise AttemptEligibilityError(
-                        "Attempt already used; contact your instructor for an extra attempt."
+                        "Attempt already used; contact your instructor"
                     )
 
                 self.db.execute(
@@ -177,6 +195,18 @@ class AttemptRepository:
                     current,
                     deadline_at,
                 ),
+                conn=conn,
+            )
+            # 4. Lock all questions used by this quiz (SDD Table 5: is_locked)
+            self.db.execute(
+                """
+                UPDATE questions
+                SET is_locked = 1
+                WHERE question_id IN (
+                    SELECT question_id FROM quiz_questions WHERE quiz_id = %s
+                )
+                """,
+                (quiz_id,),
                 conn=conn,
             )
             return self.find_by_id(attempt_id, conn=conn), True  # type: ignore[return-value]

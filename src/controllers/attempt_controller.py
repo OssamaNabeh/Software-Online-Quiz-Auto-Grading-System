@@ -178,7 +178,7 @@ def submit_attempt_api(attempt_id: int) -> Any:
 
     return jsonify(
         {
-            "message": "Quiz submitted and graded successfully.",
+            "message": "Answers received. Results will be available once released by your instructor.",
             "already_submitted": False,
             "attempt": finalized.to_dict() if finalized else None,
         }
@@ -221,8 +221,12 @@ def _start_or_resume_workflow(
     if active is None:
         opens_at = parse_dt(quiz["opens_at"])
         closes_at = parse_dt(quiz["closes_at"])
-        if opens_at and closes_at and not (opens_at <= now <= closes_at):
-            return {"error": "This quiz is not currently open."}, 400
+        if opens_at and now < opens_at:
+            return {"error": "This quiz is not open yet."}, 400
+        if closes_at and now > closes_at:
+            # SRS Assumption A-8: allow extra attempt after close if authorization has valid expiry
+            if not attempt_repo.has_valid_extended_authorization(student_id, quiz_id, now=now):
+                return {"error": "This quiz is closed."}, 400
 
     try:
         attempt, is_new = attempt_repo.start_or_resume_atomic(

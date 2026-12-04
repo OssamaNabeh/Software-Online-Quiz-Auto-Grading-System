@@ -154,10 +154,49 @@ def test_auto_submit_expired_attempt_on_timeout(
 def test_quiz_taking_html_view_renders(
     client: FlaskClient, seeded: dict[str, Any]
 ) -> None:
-    """Verify QuizTakingView HTML page loads cleanly for an authenticated student."""
+    """Verify QuizTakingView HTML page renders navigator, timer, and confirm dialog."""
     set_student_session(client, seeded["student_id"])
     res = client.get(f"/quizzes/{seeded['quiz_id']}/take")
     assert res.status_code == 200
     html = res.get_data(as_text=True)
     assert "Time Remaining" in html
     assert "Submit Quiz" in html
+    assert "Question navigator" in html
+    assert "Confirm &amp; submit" in html
+
+    # Verify questions are locked once an attempt starts (SDD Table 5)
+    db = DatabaseConnection()
+    locked_rows = db.fetchall("SELECT is_locked FROM questions")
+    assert all(int(r["is_locked"]) == 1 for r in locked_rows)
+
+
+def test_extra_attempt_allowed_after_quiz_closes_with_valid_expiry(
+    client: FlaskClient, seeded: dict[str, Any]
+) -> None:
+    """SRS Assumption A-8: Extra attempt with expires_at works even after quiz closes."""
+    quiz_id = seeded["quiz_id"]
+    student_id = seeded["student_id"]
+    set_student_session(client, student_id)
+
+    # Complete Attempt 1 while quiz is open
+    a1 = client.post(f"/api/quizzes/{quiz_id}/start").get_json()["attempt"]["attempt_id"]
+    assert client.post(f"/api/attempts/{a1}/submit").status_code == 200
+
+    # Close the quiz window in DB
+    db = DatabaseConnection()
+    past = utc_now() - timedelta(minutes=10)
+    db.execute("UPDATE quizzes SET closes_at = %s WHERE quiz_id = %s", (past, quiz_id))
+
+    # Grant an extra attempt valid for 1 hour from now
+    instructor = db.fetchone("SELECT user_id FROM users WHERE role = 'INSTRUCTOR' LIMIT 1")
+    db.execute(
+        """
+        INSERT INTO attempt_authorizations (quiz_id, student_id, instructor_id, reason, expires_at, status)
+        VALUES (%s, %s, %s, 'Late medical retake', %s, 'UNUSED')
+        """,
+        (quiz_id, student_id, instructor["user_id"], utc_now() + timedelta(hours=1)),
+    )
+
+    res = client.post(f"/api/quizzes/{quiz_id}/start")
+    assert res.status_code == 201
+    assert res.get_json()["attempt"]["attempt_number"] == 2

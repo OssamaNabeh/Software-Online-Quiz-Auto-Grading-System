@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
     role ENUM('STUDENT', 'INSTRUCTOR', 'ADMIN') NOT NULL,
     account_status ENUM('ACTIVE', 'DEACTIVATED') NOT NULL DEFAULT 'ACTIVE',
     university_id VARCHAR(20) NULL UNIQUE,
+    failed_login_count TINYINT NOT NULL DEFAULT 0,
+    locked_until DATETIME NULL,
+    reset_token_hash VARCHAR(255) NULL,
+    reset_token_expires_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -48,6 +52,7 @@ CREATE TABLE IF NOT EXISTS question_banks (
 CREATE TABLE IF NOT EXISTS questions (
     question_id INT AUTO_INCREMENT PRIMARY KEY,
     bank_id INT NOT NULL,
+    copied_from_id INT NULL,
     text TEXT NOT NULL,
     type ENUM('SINGLE_CHOICE', 'MULTIPLE_SELECT', 'TRUE_FALSE') NOT NULL,
     options JSON NOT NULL,
@@ -57,7 +62,8 @@ CREATE TABLE IF NOT EXISTS questions (
     topic VARCHAR(100) NULL,
     status ENUM('ACTIVE', 'ARCHIVED') NOT NULL DEFAULT 'ACTIVE',
     is_locked BOOLEAN NOT NULL DEFAULT 0,
-    FOREIGN KEY (bank_id) REFERENCES question_banks(bank_id)
+    FOREIGN KEY (bank_id) REFERENCES question_banks(bank_id),
+    FOREIGN KEY (copied_from_id) REFERENCES questions(question_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS quizzes (
@@ -140,6 +146,20 @@ CREATE TABLE IF NOT EXISTS grades (
     percentage DECIMAL(5,2) NOT NULL,
     finalized_at DATETIME NOT NULL,
     FOREIGN KEY (attempt_id) REFERENCES quiz_attempts(attempt_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS result_visibility_settings (
+    setting_id INT AUTO_INCREMENT PRIMARY KEY,
+    quiz_id INT NOT NULL,
+    instructor_id INT NOT NULL,
+    student_id INT NULL,
+    state ENUM('HIDDEN', 'RELEASED') NOT NULL,
+    released_at DATETIME NOT NULL,
+    covers_grades_finalized_through DATETIME NOT NULL,
+    show_answer_feedback BOOLEAN NOT NULL DEFAULT 0,
+    FOREIGN KEY (quiz_id) REFERENCES quizzes(quiz_id),
+    FOREIGN KEY (instructor_id) REFERENCES users(user_id),
+    FOREIGN KEY (student_id) REFERENCES users(user_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS audit_records (

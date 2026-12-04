@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('STUDENT', 'INSTRUCTOR', 'ADMIN')),
     account_status TEXT NOT NULL DEFAULT 'ACTIVE',
     university_id TEXT NULL UNIQUE,
+    failed_login_count INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT NULL,
+    reset_token_hash TEXT NULL,
+    reset_token_expires_at TEXT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -45,6 +49,7 @@ CREATE TABLE IF NOT EXISTS question_banks (
 CREATE TABLE IF NOT EXISTS questions (
     question_id INTEGER PRIMARY KEY AUTOINCREMENT,
     bank_id INTEGER NOT NULL,
+    copied_from_id INTEGER NULL,
     text TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('SINGLE_CHOICE', 'MULTIPLE_SELECT', 'TRUE_FALSE')),
     options TEXT NOT NULL,
@@ -54,7 +59,8 @@ CREATE TABLE IF NOT EXISTS questions (
     topic TEXT NULL,
     status TEXT NOT NULL DEFAULT 'ACTIVE',
     is_locked INTEGER NOT NULL DEFAULT 0,
-    FOREIGN KEY (bank_id) REFERENCES question_banks(bank_id)
+    FOREIGN KEY (bank_id) REFERENCES question_banks(bank_id),
+    FOREIGN KEY (copied_from_id) REFERENCES questions(question_id)
 );
 
 CREATE TABLE IF NOT EXISTS quizzes (
@@ -137,6 +143,20 @@ CREATE TABLE IF NOT EXISTS grades (
     percentage REAL NOT NULL,
     finalized_at TEXT NOT NULL,
     FOREIGN KEY (attempt_id) REFERENCES quiz_attempts(attempt_id)
+);
+
+CREATE TABLE IF NOT EXISTS result_visibility_settings (
+    setting_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quiz_id INTEGER NOT NULL,
+    instructor_id INTEGER NOT NULL,
+    student_id INTEGER NULL,
+    state TEXT NOT NULL CHECK (state IN ('HIDDEN', 'RELEASED')),
+    released_at TEXT NOT NULL,
+    covers_grades_finalized_through TEXT NOT NULL,
+    show_answer_feedback INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (quiz_id) REFERENCES quizzes(quiz_id),
+    FOREIGN KEY (instructor_id) REFERENCES users(user_id),
+    FOREIGN KEY (student_id) REFERENCES users(user_id)
 );
 
 CREATE TABLE IF NOT EXISTS audit_records (

@@ -10,12 +10,39 @@
   const form = document.getElementById("quiz-form");
   const submitBtn = document.getElementById("submit-btn");
   const banner = document.getElementById("status-banner");
+  const navProgress = document.getElementById("nav-progress");
+  const confirmModal = document.getElementById("confirm-modal");
+  const confirmMessage = document.getElementById("confirm-message");
+  const cancelSubmitBtn = document.getElementById("cancel-submit-btn");
+  const confirmSubmitBtn = document.getElementById("confirm-submit-btn");
 
   if (!timerBox || !form) return;
 
   const attemptId = timerBox.dataset.attemptId;
+  const questionCards = Array.from(document.querySelectorAll(".question-card"));
   let remainingSeconds = parseInt(timerBox.dataset.remainingSeconds, 10) || 0;
   let isSubmitted = false;
+
+  function updateNavigatorProgress() {
+    let answeredCount = 0;
+    questionCards.forEach((card) => {
+      const qqId = card.dataset.qqId;
+      const checked = document.querySelectorAll(`input[name="q_${qqId}"]:checked`).length;
+      const pill = document.getElementById(`nav-pill-${qqId}`);
+      if (checked > 0) {
+        answeredCount += 1;
+        if (pill) pill.classList.add("answered");
+      } else if (pill) {
+        pill.classList.remove("answered");
+      }
+    });
+    if (navProgress) {
+      navProgress.textContent = `Answered: ${answeredCount} of ${questionCards.length}`;
+    }
+    return questionCards.length - answeredCount;
+  }
+
+  updateNavigatorProgress();
 
   function formatTime(totalSeconds) {
     const mins = Math.floor(totalSeconds / 60);
@@ -90,6 +117,7 @@
 
         badge.textContent = "Saved";
         badge.className = "save-badge saved";
+        updateNavigatorProgress();
         if (typeof data.remaining_seconds === "number") {
           remainingSeconds = data.remaining_seconds;
         }
@@ -100,10 +128,11 @@
     });
   });
 
-  // 3. Submit Quiz with Double-Submit Lock (FR-13 & NFR-01)
+  // 3. Submit Quiz with Confirmation Dialog (FR-13 / UC-18) & Double-Submit Lock (NFR-01)
   async function submitQuiz(isAuto) {
     if (isSubmitted) return;
     isSubmitted = true;
+    if (confirmModal) confirmModal.classList.add("hidden");
     lockAllInputs();
     submitBtn.textContent = isAuto ? "Time Expired — Submitting..." : "Submitting...";
 
@@ -117,7 +146,7 @@
 
       if (res.ok) {
         showBanner(
-          data.message || "Quiz submitted successfully.",
+          data.message || "Answers received.",
           "success"
         );
         submitBtn.textContent = "Submitted";
@@ -131,6 +160,28 @@
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    submitQuiz(false);
+    if (isSubmitted) return;
+    const unanswered = updateNavigatorProgress();
+    if (confirmModal && confirmMessage) {
+      confirmMessage.textContent =
+        unanswered > 0
+          ? `You have ${unanswered} unanswered question(s). Are you sure you want to submit?`
+          : "All questions are answered. Are you sure you want to submit?";
+      confirmModal.classList.remove("hidden");
+    } else {
+      submitQuiz(false);
+    }
   });
+
+  if (cancelSubmitBtn) {
+    cancelSubmitBtn.addEventListener("click", () => {
+      confirmModal.classList.add("hidden");
+    });
+  }
+
+  if (confirmSubmitBtn) {
+    confirmSubmitBtn.addEventListener("click", () => {
+      submitQuiz(false);
+    });
+  }
 })();

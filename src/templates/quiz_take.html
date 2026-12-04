@@ -33,9 +33,23 @@
 
       <div id="status-banner" class="banner hidden"></div>
 
+      <!-- Question Navigator (SDD Figure 4.17) -->
+      <nav class="question-nav" aria-label="Question navigator">
+        <div class="nav-pills">
+          {% for q in questions %}
+            <a href="#question-{{ q.quiz_question_id }}"
+               id="nav-pill-{{ q.quiz_question_id }}"
+               class="nav-pill {% if q.saved_options %}answered{% endif %}">
+              {{ q.position }}
+            </a>
+          {% endfor %}
+        </div>
+        <span class="nav-progress" id="nav-progress">Answered: 0 of {{ questions|length }}</span>
+      </nav>
+
       <form id="quiz-form">
         {% for q in questions %}
-          <section class="question-card" data-qq-id="{{ q.quiz_question_id }}" data-q-type="{{ q.type }}">
+          <section class="question-card" id="question-{{ q.quiz_question_id }}" data-qq-id="{{ q.quiz_question_id }}" data-q-type="{{ q.type }}">
             <div class="question-top">
               <h3>Q{{ q.position }}. {{ q.text }}</h3>
               <div class="question-meta">
@@ -69,6 +83,18 @@
           <button type="submit" id="submit-btn" class="btn-submit">Submit Quiz</button>
         </div>
       </form>
+
+      <!-- Submit Confirmation Dialog (SRS FR-13, UC-18, SDD Figure 4.17) -->
+      <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <h3>Submit quiz?</h3>
+          <p id="confirm-message"></p>
+          <div class="modal-actions">
+            <button type="button" id="cancel-submit-btn" class="btn-cancel">Cancel</button>
+            <button type="button" id="confirm-submit-btn" class="btn-submit">Confirm &amp; submit</button>
+          </div>
+        </div>
+      </div>
     {% endif %}
   </div>
 
