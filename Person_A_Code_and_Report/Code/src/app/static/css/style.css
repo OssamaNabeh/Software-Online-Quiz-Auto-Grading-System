@@ -1,0 +1,15 @@
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f6f9;color:#1d2733}
+nav{background:#1f3a5f;color:#fff;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px}
+nav a{color:#fff;text-decoration:none}nav .sp{flex:1}nav form{display:inline}
+main{max-width:1000px;margin:20px auto;padding:0 14px}
+.card{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+label{display:block;margin:10px 0 4px;font-weight:bold}input,select,textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:4px}
+button,.btn{background:#1f3a5f;color:#fff;border:0;padding:8px 14px;border-radius:4px;cursor:pointer;text-decoration:none;display:inline-block}
+button.link{background:none;color:#fff;padding:0}button.danger{background:#b3261e}button[disabled]{background:#aaa}
+.toast{padding:10px 14px;border-radius:4px;margin-bottom:10px}.success{background:#d8f3dc}.danger{background:#fde2e0}.warning{background:#fff3cd}
+.badge{padding:2px 8px;border-radius:10px;font-size:12px;color:#fff}.b-Available{background:#1b998b}.b-Upcoming{background:#777}
+.b-In\ progress{background:#e08e0b}.b-Completed,.b-Attempt\ used,.b-Closed{background:#4a5568}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #e3e3e3;font-size:14px}
+.filters a{margin-right:8px}.narrow{max-width:420px;margin:40px auto}
+@media(max-width:600px){nav{flex-direction:column;align-items:flex-start}table{display:block;overflow-x:auto}}

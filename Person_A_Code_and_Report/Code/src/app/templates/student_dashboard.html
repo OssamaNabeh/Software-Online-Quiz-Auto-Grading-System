@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}My Quizzes{% endblock %}
+{% block content %}<h2>My Quizzes</h2>
+<p class="filters">{% for f in filters %}<a href="{{ url_for('dashboard.student_dashboard', status=f) }}">{% if f == chosen %}<strong>{{ f }}</strong>{% else %}{{ f }}{% endif %}</a>{% endfor %}</p>
+{% if not rows %}<div class="card">{% if total == 0 %}No quizzes yet. You will see quizzes here once you are enrolled in a course with a published quiz.{% else %}No quizzes with this status.{% endif %}</div>{% endif %}
+<div class="grid">{% for r in rows %}{% set q = r.quiz %}<div class="card">
+<h3>{{ q.title }}</h3><small>{{ q.course.code }}</small>
+<p><span class="badge b-{{ r.status.label }}">{{ r.status.label }}</span></p>
+<p>Opens {{ q.opens_at.strftime('%d %b %H:%M') }} · Closes {{ q.closes_at.strftime('%d %b %H:%M') }}<br>Duration: {{ q.duration_minutes }} min</p>
+{% if r.status.can_start %}<form method="post" action="/quizzes/{{ q.quiz_id }}/start"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Start</button></form>
+{% elif r.status.can_resume %}<form method="post" action="/quizzes/{{ q.quiz_id }}/start"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Resume</button></form>
+{% else %}<button disabled>{% if r.status.label == 'Upcoming' %}Not open yet{% else %}Unavailable{% endif %}</button>{% endif %}
+</div>{% endfor %}</div>{% endblock %}

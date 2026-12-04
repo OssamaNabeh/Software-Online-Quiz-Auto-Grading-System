@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}FAQ{% endblock %}
+{% block content %}<h2>Help / FAQ</h2>
+<div class="card"><h3>Everyone</h3><p><strong>I forgot my password.</strong> Use “Forgot password?” on the login page. The link is valid for one hour and works once.</p>
+<p><strong>Why was I logged out?</strong> Sessions end after 30 minutes without activity.</p>
+<p><strong>My account is locked.</strong> Five wrong passwords lock the account for 15 minutes.</p></div>
+<div class="card"><h3>Students</h3><p><strong>I do not see a quiz.</strong> You must be enrolled in the course and the quiz must be published.</p>
+<p><strong>Why is “Start” missing?</strong> Each quiz allows one attempt. Ask your instructor if you need an extra attempt.</p>
+<p><strong>What do the statuses mean?</strong> Upcoming (not open yet), Available, In progress, Completed, Closed (window ended), Attempt used.</p></div>
+<div class="card"><h3>Instructors</h3><p><strong>How do I enroll students?</strong> Courses → Enrollment, then paste one or many university IDs. Unknown IDs are skipped and listed.</p>
+<p><strong>What happens when I remove a student?</strong> Their enrollment ends; their attempts are kept.</p></div>
+<div class="card"><h3>Administrators</h3><p>Create courses and assign instructors from Courses. Review security events under Audit log.</p></div>{% endblock %}
