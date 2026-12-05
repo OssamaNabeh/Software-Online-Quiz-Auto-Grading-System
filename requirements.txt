@@ -1,0 +1,6 @@
+
+Flask
+Flask-SQLAlchemy
+PyMySQL
+python-dotenv
+pytest

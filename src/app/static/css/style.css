@@ -1,0 +1,157 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    color: #263238;
+}
+
+.page-header {
+    background: #243b53;
+    color: white;
+    padding: 30px 8%;
+}
+
+.page-header h1 {
+    margin-top: 0;
+}
+
+.container {
+    width: 90%;
+    max-width: 1000px;
+    margin: 30px auto;
+}
+
+.panel {
+    background: white;
+    padding: 25px;
+    margin-bottom: 22px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+}
+
+h2, h3 {
+    color: #243b53;
+}
+
+label {
+    display: block;
+    margin-top: 15px;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #ccd4dc;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+button {
+    padding: 10px 16px;
+    margin-top: 12px;
+    margin-right: 5px;
+    border: none;
+    border-radius: 5px;
+    background: #2874a6;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: 0.88;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+button.danger {
+    background: #c0392b;
+}
+
+button.secondary {
+    background: #64748b;
+}
+
+.bank-card,
+.question-card {
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid #dce2e8;
+    border-radius: 6px;
+    background: #fafafa;
+}
+
+.bank-card h3,
+.question-card h4 {
+    margin-top: 0;
+}
+
+.section-heading,
+.button-group,
+.filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.filters > div {
+    flex: 1;
+    min-width: 180px;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.message {
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 5px;
+}
+
+.message.success {
+    color: #176b38;
+    background: #e5f5eb;
+}
+
+.message.error {
+    color: #9d2929;
+    background: #fce8e8;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+    .container {
+        width: 94%;
+    }
+
+    .panel {
+        padding: 16px;
+    }
+
+    .section-heading {
+        align-items: flex-start;
+    }
+}
