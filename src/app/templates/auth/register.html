@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Create account{% endblock %}
+{% block content %}<div class="card narrow"><h2>Create student account</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Full name</label><input name="full_name" value="{{ form.get('full_name','') }}" required>
+<label>Email</label><input name="email" type="email" value="{{ form.get('email','') }}" required>
+<label>University ID</label><input name="university_id" value="{{ form.get('university_id','') }}" required>
+<label>Password (min 8 characters)</label><input name="password" type="password" required>
+<label>Confirm password</label><input name="confirm_password" type="password" required>
+<p><button>Create account</button> <a href="{{ url_for('auth.login') }}">Back to login</a></p></form></div>{% endblock %}

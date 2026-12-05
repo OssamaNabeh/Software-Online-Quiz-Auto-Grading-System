@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Log in{% endblock %}
+{% block content %}<div class="card narrow"><h2>Sign in</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="email">Email</label><input id="email" name="email" type="email" required>
+<label for="password">Password</label><input id="password" name="password" type="password" required>
+<p><button type="submit">Log in</button></p></form>
+<p><a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a> · <a href="{{ url_for('auth.register') }}">New student? Create an account</a></p>
+<small>Session timeout: 30 min</small></div>{% endblock %}

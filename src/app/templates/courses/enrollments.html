@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Enrollment{% endblock %}
+{% block content %}<h2>{{ course.code }} – {{ course.title }}</h2>
+<div class="card"><h3>Enroll students</h3><form method="post" action="{{ url_for('courses.enroll', course_id=course.course_id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>University IDs (one or many, separated by comma, space or new line)</label><textarea name="university_ids" rows="3"></textarea>
+<p><button>Enroll</button></p></form></div>
+<div class="card"><h3>Enrolled students ({{ students|length }})</h3><table><tr><th>ID</th><th>Name</th><th></th></tr>
+{% for s in students %}<tr><td>{{ s.university_id }}</td><td>{{ s.full_name }}</td><td>
+<form method="post" action="{{ url_for('courses.unenroll', course_id=course.course_id, student_id=s.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Remove</button></form></td></tr>
+{% else %}<tr><td colspan="3">No students enrolled.</td></tr>{% endfor %}</table></div>{% endblock %}

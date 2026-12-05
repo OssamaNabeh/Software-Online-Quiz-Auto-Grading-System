@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}New course{% endblock %}
+{% block content %}<div class="card narrow"><h2>Create course</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Code</label><input name="code" value="{{ form.get('code','') }}" required>
+<label>Title</label><input name="title" value="{{ form.get('title','') }}" required>
+<label>Term</label><input name="term" value="{{ form.get('term','Fall 2026') }}" required>
+<label>Instructor</label><select name="instructor_id" required>{% for i in instructors %}<option value="{{ i.user_id }}">{{ i.full_name }}</option>{% endfor %}</select>
+<p><button>Create</button> <a href="{{ url_for('courses.list_courses') }}">Cancel</a></p></form></div>{% endblock %}
