@@ -4,4 +4,6 @@ Flask-Session>=0.8
 cachelib>=0.13
 Werkzeug>=3.0
 PyMySQL>=1.1
+APScheduler>=3.10
+python-dotenv>=1.0
 pytest>=8.0
