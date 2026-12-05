@@ -8,6 +8,7 @@ CONTROLLER_MODULES = [
     "dashboard_controller",       # A  - FR-02 (role homes), FR-10
     "course_controller",          # A  - FR-04
     "question_bank_controller",   # B  - FR-06 (and questions, FR-05)
+    "question_controller",        # B  - FR-05 (Question CRUD & copy-on-edit)
     "quiz_controller",            # B  - FR-07, FR-08, FR-09
     "attempt_controller",         # C  - FR-11, FR-12, FR-13 (+ FR-15)
     "grading_controller",         # C  - FR-14 (internal call, may expose no routes)

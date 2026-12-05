@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Quiz</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header class="page-header">
+        <h1>Create Quiz</h1>
+        <p>Configure your quiz and select its questions.</p>
+    </header>
+
+    <main class="container">
+
+        <form id="quizForm">
+
+            <section class="panel">
+                <h2>Quiz Information</h2>
+
+                <label for="quizTitle">Quiz Title</label>
+                <input type="text" id="quizTitle" maxlength="150" required>
+
+                <label for="quizDescription">Description</label>
+                <textarea id="quizDescription"></textarea>
+
+                <label for="courseId">Course ID</label>
+                <input type="number" id="courseId" min="1" required>
+
+                <label for="duration">Duration (minutes)</label>
+                <input type="number" id="duration" min="1" max="300" required>
+
+                <label for="opensAt">Opens At</label>
+                <input type="datetime-local" id="opensAt" required>
+
+                <label for="closesAt">Closes At</label>
+                <input type="datetime-local" id="closesAt" required>
+
+                <label for="gradePolicy">Grade Policy</label>
+                <select id="gradePolicy">
+                    <option value="FIRST">First</option>
+                    <option value="LATEST">Latest</option>
+                    <option value="BEST">Best</option>
+                </select>
+
+                <label class="checkbox-label">
+                    <input type="checkbox" id="shuffleQuestions">
+                    Shuffle questions for each student
+                </label>
+            </section>
+
+            <section class="panel">
+                <h2>Question Selection</h2>
+
+                <label for="selectionMode">Selection Mode</label>
+                <select id="selectionMode">
+                    <option value="manual">Manual Selection</option>
+                    <option value="generate">Generate from Bank</option>
+                </select>
+
+                <div id="manualSection">
+                    <label for="manualBank">Question Bank</label>
+                    <select id="manualBank">
+                        <option value="">Select a bank</option>
+                        {% for bank in banks %}
+                        <option value="{{ bank.bank_id }}">{{ bank.name }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <button type="button" id="loadQuestionsButton">
+                        Load Questions
+                    </button>
+
+                    <div id="availableQuestions"></div>
+
+                    <h3>Selected Questions</h3>
+                    <div id="selectedQuestions"></div>
+                </div>
+
+                <div id="generateSection" hidden>
+
+                    <label for="generateBank">Question Bank</label>
+                    <select id="generateBank">
+                        <option value="">Select a bank</option>
+                        {% for bank in banks %}
+                        <option value="{{ bank.bank_id }}">{{ bank.name }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="generateTopic">Topic</label>
+                    <input type="text" id="generateTopic">
+
+                    <label for="generateDifficulty">Difficulty</label>
+                    <select id="generateDifficulty">
+                        <option value="">Any difficulty</option>
+                        <option value="EASY">Easy</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="HARD">Hard</option>
+                    </select>
+
+                    <label for="questionCount">Number of Questions</label>
+                    <input type="number" id="questionCount" min="1" value="5">
+                </div>
+            </section>
+
+            <div class="button-group">
+                <button type="button" id="saveDraftButton">
+                    Save Draft
+                </button>
+
+                <button type="button" id="publishButton">
+                    Publish Quiz
+                </button>
+            </div>
+
+        </form>
+
+        <p id="quizMessage" class="message" role="status"></p>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='js/quiz_form.js') }}"></script>
+
+</body>
+</html>
