@@ -1,9 +1,4 @@
-"""FR-10 rule: server-computed quiz status for a student (Model layer, no Flask).
 
-Statuses: Upcoming, Available, In progress, Completed, Closed, Attempt used.
-`can_start` is True only when the status is Available (eligibility, Rules A/B).
-Person C's start-attempt transaction must re-check eligibility itself: this value is
-only a presentation hint, the server decides again on POST (never trust the dashboard)."""
 from dataclasses import dataclass
 
 from .attempt import AttemptAuthorization, QuizAttempt
@@ -22,7 +17,7 @@ class QuizStatus:
 
 
 def has_valid_authorization(quiz, student_id, at) -> bool:
-    """Unused, not revoked, and not past its optional expiry (SRS A-8)."""
+   
     auths = AttemptAuthorization.query.filter_by(
         quiz_id=quiz.quiz_id, student_id=student_id, status="UNUSED").all()
     for a in auths:
@@ -30,7 +25,7 @@ def has_valid_authorization(quiz, student_id, at) -> bool:
             if quiz.opens_at <= at <= quiz.closes_at:
                 return True
         elif at <= a.expires_at:
-            return True  # may start until expiry even after the quiz closes (A-8)
+            return True  
     return False
 
 
@@ -49,7 +44,7 @@ def quiz_status_for(quiz, student_id, at) -> QuizStatus:
             return QuizStatus(AVAILABLE, True, attempts_made=0)
         return QuizStatus(CLOSED, False, attempts_made=0)
 
-    # at least one attempt exists (finalized, or expired and waiting for auto-submit)
+    
     if has_valid_authorization(quiz, student_id, at):
         return QuizStatus(AVAILABLE, True, attempts_made=made)
     if at <= quiz.closes_at:

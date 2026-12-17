@@ -1,5 +1,4 @@
-"""FR-03 account rules used by the administrator functions (Model layer, no Flask).
-Accounts with history are deactivated, never deleted (SRS FR-03 / UC-05 extension 2a)."""
+
 from sqlalchemy import or_
 
 from ..extensions import db
@@ -19,7 +18,7 @@ def has_attempts(user_id: int) -> bool:
 
 
 def owns_content(user_id: int) -> bool:
-    """Courses, quizzes or question banks the instructor is responsible for."""
+    
     return (
         _exists(db.session.query(Course.course_id).filter(Course.instructor_id == user_id))
         or _exists(db.session.query(Quiz.quiz_id).filter(Quiz.instructor_id == user_id))
@@ -28,7 +27,7 @@ def owns_content(user_id: int) -> bool:
 
 
 def account_has_history(user_id: int) -> bool:
-    """True if ANY record refers to this account: such an account may only be deactivated."""
+    
     return (
         has_attempts(user_id)
         or owns_content(user_id)
@@ -42,7 +41,7 @@ def account_has_history(user_id: int) -> bool:
 
 
 def role_change_blockers(user, new_role: str):
-    """Return the reason a role change is refused, or None if it is allowed."""
+    
     if new_role == user.role:
         return "The account already has this role."
     if user.role == "STUDENT" and (has_attempts(user.user_id) or _exists(

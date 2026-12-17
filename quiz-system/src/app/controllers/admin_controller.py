@@ -1,7 +1,4 @@
-"""AdminController (Person A, Phase 5) - FR-03 administrator functions (UC-05, assumption A-3):
-create instructors, change roles, (de)activate accounts, refuse deletion of accounts with history,
-reassign a quiz to another instructor. Every change writes an audit record.
-The administrator can NOT authorize attempts, release or change grades (A-3): no such route exists here."""
+
 import re
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
@@ -95,7 +92,7 @@ def set_role(user_id):
             flash(blocker, "danger")
         else:
             old_role = user.role
-            # role is the discriminator of the users table: update it with one UPDATE statement
+           
             User.query.filter(User.user_id == user.user_id).update({"role": new_role}, synchronize_session=False)
             log_audit("ROLE_CHANGED", "USER", user.user_id, {"from": old_role, "to": new_role}, commit=False)
             db.session.commit()

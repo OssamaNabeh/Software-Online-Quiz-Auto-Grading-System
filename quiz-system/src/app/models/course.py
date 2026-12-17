@@ -1,4 +1,4 @@
-"""Course + Enrollment models (Person A) - FR-04."""
+
 from ..extensions import db
 from ..utils.clock import now
 
@@ -25,7 +25,7 @@ class Course(db.Model):
     instructor = db.relationship("User", foreign_keys=[instructor_id])
     enrollments = db.relationship("Enrollment", backref="course", lazy="dynamic")
 
-    # ---- FR-04 rules ---------------------------------------------------------
+    
     def is_enrolled(self, student_id: int) -> bool:
         return self.enrollments.filter_by(student_id=student_id).first() is not None
 
@@ -55,7 +55,7 @@ class Course(db.Model):
         return result
 
     def remove_student(self, student_id: int) -> bool:
-        """Removes the enrollment only; the student's attempts are kept (FR-04)."""
+
         row = self.enrollments.filter_by(student_id=student_id).first()
         if row is None:
             return False

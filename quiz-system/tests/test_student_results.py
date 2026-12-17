@@ -1,4 +1,4 @@
-"""FR-20 (UC-24) + Rule D: a student sees only their own results, only while a release covers them."""
+
 from datetime import timedelta
 from app.extensions import db
 from app.models import (Answer, AuditRecord, Enrollment, Grade, Question, QuestionBank, Quiz,

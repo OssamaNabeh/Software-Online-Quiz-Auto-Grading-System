@@ -1,4 +1,4 @@
-"""FR-03 (UC-04): users change their own name and password; role and ID are not editable."""
+
 from app.extensions import db
 from app.models import AuditRecord, User
 from conftest import login

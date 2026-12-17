@@ -1,6 +1,4 @@
-"""CourseController (Person A) - FR-04: courses and enrollment.
-Admin: create courses and assign an instructor.
-Instructor (owner of the course): enroll / remove students, singly or from a list of IDs."""
+
 import re
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -57,7 +55,7 @@ def _owned_course_or_404(course_id):
     course = db.session.get(Course, course_id)
     if course is None:
         abort(404)
-    ensure_owner(course.instructor_id)  # FR-02: only the course's instructor
+    ensure_owner(course.instructor_id)  
     return course
 
 

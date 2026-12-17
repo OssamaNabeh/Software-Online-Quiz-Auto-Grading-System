@@ -1,4 +1,4 @@
-"""Model layer: domain classes + data access. No Flask request/session objects here."""
+
 from .user import User, Administrator, Instructor, Student
 from .course import Course, Enrollment
 from .quiz import QuestionBank, Question, Quiz, QuizQuestion

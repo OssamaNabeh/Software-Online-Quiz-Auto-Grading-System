@@ -1,6 +1,4 @@
-"""Quiz-content models. Table structure is FIXED by the Phase 3 data dictionary.
-Person B extends these classes with their methods (validation, locking, publish rules...).
-Person A only uses Quiz for the student dashboard (FR-10)."""
+
 from ..extensions import db
 from ..utils.clock import now
 

@@ -1,4 +1,4 @@
-"""Controller-layer security helpers: RBAC (FR-02), ownership, CSRF, audit."""
+
 import secrets
 from functools import wraps
 
@@ -11,7 +11,7 @@ from ..models.user import User
 
 def current_user():
     """Return the logged-in, ACTIVE User (or None). Cached per request."""
-    # cached on the request environ (not on g): g is shared when an app context is already pushed
+    
     if "quiz.current_user" in request.environ:
         return request.environ["quiz.current_user"]
     uid = session.get("user_id")

@@ -1,4 +1,4 @@
-"""ResultVisibilitySetting model (FR-19). Extended by the result-release owner later."""
+
 from ..extensions import db
 from ..utils.clock import now
 

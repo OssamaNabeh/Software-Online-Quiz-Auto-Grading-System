@@ -4,3 +4,6 @@ __pycache__/
 quiz.db
 .flask_session/
 .pytest_cache/
+
+
+

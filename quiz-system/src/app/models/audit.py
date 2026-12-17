@@ -1,4 +1,4 @@
-"""AuditRecord model - append-only (rows are never updated or deleted)."""
+
 from ..extensions import db
 from ..utils.clock import now
 

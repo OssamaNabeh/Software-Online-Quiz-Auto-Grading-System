@@ -1,4 +1,4 @@
-"""FR-04 Course and Enrollment Management."""
+
 from app.extensions import db
 from app.models import Course, Enrollment, Quiz, QuizAttempt
 from app.utils.clock import now

@@ -1,5 +1,4 @@
-"""ProfileController (Person A, Phase 5) - FR-03 / UC-04: users change their own name and password.
-Role, university ID and email are NOT editable here (only the fields below are ever read)."""
+
 from flask import Blueprint, current_app, flash, render_template, request, session, redirect, url_for
 
 from ..extensions import db
@@ -54,11 +53,11 @@ def change_password():
         return render_template("profile.html"), 400
 
     user.set_password(new_pw)
-    user.reset_token_hash = None            # any pending reset link is void
+    user.reset_token_hash = None            
     user.reset_token_expires_at = None
     log_audit("PASSWORD_CHANGED", "USER", user.user_id, commit=False)
     db.session.commit()
-    # Every OTHER session of this user is now void (fingerprint changed); keep this one.
+    
     session["fp"] = user.session_fingerprint()
     flash("Your password has been changed.", "success")
     return redirect(url_for("profile.view_profile"))

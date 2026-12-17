@@ -1,5 +1,4 @@
-"""User model (Person A) - FR-01, FR-02. Administrator/Instructor/Student share the
-`users` table and are distinguished by the `role` column (single-table inheritance)."""
+
 import hashlib
 import secrets
 from datetime import timedelta
@@ -34,7 +33,7 @@ class User(db.Model):
 
     __mapper_args__ = {"polymorphic_on": role, "polymorphic_identity": None}
 
-    # ---- passwords -------------------------------------------------------
+
     def set_password(self, plain: str) -> None:
         self.password_hash = generate_password_hash(plain)
 
@@ -62,7 +61,7 @@ class User(db.Model):
         self.failed_login_count = 0
         self.locked_until = None
 
-    # ---- password reset (FR-01: one-hour, single-use link) -----------------
+    
     @staticmethod
     def _hash_token(token: str) -> str:
         return hashlib.sha256(token.encode()).hexdigest()

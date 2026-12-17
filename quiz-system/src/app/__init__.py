@@ -1,7 +1,4 @@
-"""Application factory (skeleton owned by Person A).
 
-MVC layout:  models/ (Model)  ·  templates/ + static/ (View)  ·  controllers/ (Controller)
-"""
 import click
 import hmac
 import os
@@ -31,20 +28,20 @@ def create_app(config_object=None):
 
     @event.listens_for(Engine, "connect")
     def _sqlite_foreign_keys(dbapi_conn, _record):
-        # SQLite ignores FOREIGN KEYs unless asked; MySQL/InnoDB always enforces them.
+        
         if dbapi_conn.__class__.__module__.startswith("sqlite3"):
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
     server_session.init_app(app)
 
-    from . import models  # noqa: F401  (registers all tables)
+    from . import models  
     from .utils.security import current_user, csrf_token
 
-    # ---------------- request hooks (Controller layer) ----------------
+   
     @app.before_request
     def enforce_idle_timeout_and_csrf():
-        # NFR-02: 30 minutes without interaction -> session ends (server clock)
+        
         if request.endpoint in ("static", None):
             return
         if "user_id" in session:
@@ -56,7 +53,7 @@ def create_app(config_object=None):
                 return redirect(url_for("auth.login"))
             session["last_activity"] = now().timestamp()
 
-        # CSRF protection for every state-changing request
+        
         if app.config.get("CSRF_ENABLED") and request.method in ("POST", "PUT", "PATCH", "DELETE"):
             sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
             if not hmac.compare_digest(str(sent), str(session.get("_csrf", ""))):
@@ -66,7 +63,7 @@ def create_app(config_object=None):
     def inject_globals():
         return {"csrf_token": csrf_token, "current_user": current_user()}
 
-    # ---------------- friendly errors, no stack traces (NFR-03) ----------------
+    
     def _error(code, title, message):
         return render_template("errors/error.html", code=code, title=title, message=message), code
 
@@ -90,7 +87,7 @@ def create_app(config_object=None):
     from .controllers import register_controllers
     register_controllers(app)
 
-    # ---------------- CLI ----------------
+    
     @app.cli.command("init-db")
     def init_db_command():
         """Create all tables."""

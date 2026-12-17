@@ -1,6 +1,4 @@
-"""StudentResultsController (Person A, Phase 5) - FR-20 / UC-24: a student views ONLY their own
-results, and only while a release covers them (Rule D). Read-only: nothing is ever changed here.
-(Release/Hide, FR-19, belongs to Person C's ResultController.)"""
+
 from flask import Blueprint, abort, render_template
 
 from ..extensions import db
@@ -21,7 +19,7 @@ def quiz_results(quiz_id):
         abort(404)
     has_attempt = QuizAttempt.query.filter_by(quiz_id=quiz_id, student_id=student.user_id).first() is not None
     if not has_attempt and not quiz.course.is_enrolled(student.user_id):
-        abort(404)  # do not reveal quizzes of courses the student is not in
+        abort(404) 
     data = released_results(quiz, student.user_id)
     return render_template("student_results.html", quiz=quiz, data=data)
 
@@ -33,11 +31,11 @@ def attempt_detail(attempt_id):
     attempt = db.session.get(QuizAttempt, attempt_id)
     if attempt is None:
         abort(404)
-    ensure_owner(attempt.student_id)            # someone else's attempt -> 403 + audit record
+    ensure_owner(attempt.student_id)           
     quiz = db.session.get(Quiz, attempt.quiz_id)
     data = released_results(quiz, student.user_id)
     row = next((r for r in data.rows if r.attempt.attempt_id == attempt_id), None)
     if row is None:
-        abort(404)                              # own attempt, but no release covers it
+        abort(404)                             
     items = attempt_feedback(attempt) if data.show_feedback else None
     return render_template("student_attempt_results.html", quiz=quiz, row=row, items=items)

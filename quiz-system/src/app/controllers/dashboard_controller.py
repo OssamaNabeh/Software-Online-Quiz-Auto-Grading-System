@@ -1,4 +1,4 @@
-"""Role home pages (FR-02) and the student's available-quizzes dashboard (FR-10)."""
+
 from flask import Blueprint, redirect, render_template, request, url_for
 
 from ..models.audit import AuditRecord
@@ -43,7 +43,7 @@ def student_dashboard():
     if chosen not in STATUS_FILTERS:
         chosen = "All"
     visible = rows if chosen == "All" else [r for r in rows if r["status"].label == chosen]
-    # Closed quizzes with no attempt are listed only under "All"
+    
     return render_template("student_dashboard.html", rows=visible, filters=STATUS_FILTERS,
                            chosen=chosen, total=len(rows))
 

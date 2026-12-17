@@ -1,4 +1,4 @@
-"""FR-01 Login, Logout, Password Reset (+ NFR-02 idle timeout)."""
+
 from datetime import timedelta
 from app.extensions import db
 from app.models import User

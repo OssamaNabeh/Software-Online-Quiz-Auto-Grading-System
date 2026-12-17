@@ -1,4 +1,4 @@
-"""Demo/seed data. First administrator is created at deployment (SRS A-2). Idempotent."""
+
 from datetime import timedelta
 from .extensions import db
 from .models import Administrator, Instructor, Student, Course, Enrollment, Quiz
@@ -31,7 +31,7 @@ def seed_demo_data():
     for s in students[:2]:
         if not course.is_enrolled(s.user_id):
             db.session.add(Enrollment(course_id=course.course_id, student_id=s.user_id))
-    # sample published quizzes so the FR-10 dashboard has data (Person B seeds real questions)
+    
     n = now()
     for title, o, c in [("Databases - Midterm", -1, 5), ("Software Eng. - Quiz 2", 2, 3)]:
         if not Quiz.query.filter_by(title=title).first():

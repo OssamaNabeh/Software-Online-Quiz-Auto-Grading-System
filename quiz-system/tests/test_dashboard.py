@@ -1,4 +1,4 @@
-"""FR-10 Display of Available Quizzes (server-computed status)."""
+
 from datetime import timedelta
 from app.extensions import db
 from app.models import Enrollment, Quiz, QuizAttempt, AttemptAuthorization

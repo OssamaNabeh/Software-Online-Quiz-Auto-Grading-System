@@ -1,4 +1,4 @@
-"""FR-03 (UC-05, A-3): administrator account functions, all audited."""
+
 from datetime import timedelta
 from app.extensions import db
 from app.models import AuditRecord, Enrollment, Instructor, Quiz, QuizAttempt, User

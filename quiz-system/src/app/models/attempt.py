@@ -1,6 +1,4 @@
-"""Attempt-side models. Table structure is FIXED by the Phase 3 data dictionary.
-Person C extends these (eligibility transaction, autosave, grading...).
-Person A only READS QuizAttempt/AttemptAuthorization for the FR-10 dashboard status."""
+
 from ..extensions import db
 from ..utils.clock import now
 

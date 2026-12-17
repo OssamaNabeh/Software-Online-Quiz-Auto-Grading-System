@@ -1,13 +1,4 @@
-"""FR-20 / Rule D - what a student may see of their own results (Model layer, no Flask).
 
-A grade is visible to a student only while a release COVERS it:
-  * take the LATEST visibility setting that applies to this student
-    (a setting for all students, or one made for this student only);
-  * it must be RELEASED (a later HIDDEN setting hides again);
-  * the grade must be finalized no later than the setting's covers_grades_finalized_through
-    (so an extra attempt graded after the release stays hidden until released again).
-The official grade follows the quiz grade_policy (FIRST / LATEST / BEST) and is computed
-ONLY from the visible grades, so a hidden grade can never leak through the official grade."""
 from dataclasses import dataclass, field
 
 from sqlalchemy import and_, or_
@@ -28,14 +19,14 @@ class ResultRow:
 
 @dataclass
 class StudentResults:
-    rows: list = field(default_factory=list)   # visible attempts, ordered by attempt_number
-    official: ResultRow = None                 # official grade among the visible rows
+    rows: list = field(default_factory=list)   
+    official: ResultRow = None                 
     policy: str = "FIRST"
     show_feedback: bool = False
 
 
 def active_setting(quiz_id: int, student_id: int):
-    """Latest visibility setting that applies to this student (or None)."""
+    
     return (
         ResultVisibilitySetting.query
         .filter(

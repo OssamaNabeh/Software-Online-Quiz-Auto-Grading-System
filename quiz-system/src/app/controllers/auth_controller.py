@@ -1,4 +1,4 @@
-"""AuthenticationController (Person A) - FR-01: login, logout, password reset, self-registration."""
+
 import re
 
 from flask import (Blueprint, current_app, flash, redirect, render_template, request,
@@ -40,7 +40,7 @@ def login():
         cfg = current_app.config
 
         if account is None:
-            # Same work + same message: never reveal which field was wrong
+            
             check_password_hash(DUMMY_HASH, password)
             flash(GENERIC_LOGIN_ERROR, "danger")
             return render_template("auth/login.html"), 401
@@ -128,11 +128,11 @@ def forgot_password():
                       commit=False)
             db.session.commit()
             link = url_for("auth.reset_password", token=token, _external=True)
-            # Mail/console channel: in development the link is printed to the console.
+            
             current_app.logger.warning("PASSWORD RESET LINK for %s: %s", account.email, link)
             if current_app.config.get("TESTING"):
                 current_app.config["LAST_RESET_LINK"] = link
-        # Same response whether or not the account exists
+        
         flash("If this email is registered, a reset link has been sent (valid for one hour).", "success")
         return redirect(url_for("auth.login"))
     return render_template("auth/forgot_password.html")
