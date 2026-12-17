@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+quiz.db
+.flask_session/
+.pytest_cache/

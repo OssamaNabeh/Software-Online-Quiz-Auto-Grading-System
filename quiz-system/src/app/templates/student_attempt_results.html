@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Attempt feedback{% endblock %}
+{% block content %}<h2>{{ quiz.title }} – attempt {{ row.attempt.attempt_number }}</h2>
+<div class="card"><p>Score: {{ '%.1f'|format(row.grade.total_score) }} / {{ '%.1f'|format(row.grade.max_score) }} ({{ '%.1f'|format(row.grade.percentage) }}%)</p></div>
+{% if items is none %}<div class="card">Answer feedback is not enabled for this quiz.</div>
+{% else %}<div class="card"><table><tr><th>#</th><th>Question</th><th>Result</th><th>Points</th></tr>
+{% for i in items %}<tr><td>{{ i.number }}</td><td>{{ i.text }}</td><td>{{ i.result }}</td><td>{{ '%.1f'|format(i.earned) }} / {{ '%.1f'|format(i.maximum) }}</td></tr>
+{% else %}<tr><td colspan="4">No questions.</td></tr>{% endfor %}</table></div>{% endif %}
+<p><a class="btn" href="{{ url_for('student_results.quiz_results', quiz_id=quiz.quiz_id) }}">Back to results</a></p>{% endblock %}

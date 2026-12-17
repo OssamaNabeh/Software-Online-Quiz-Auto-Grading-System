@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Admin{% endblock %}
+{% block content %}<h2>Administration</h2>
+<div class="grid"><div class="card"><h3>{{ stats.users }}</h3>users</div><div class="card"><h3>{{ stats.students }}</h3>students</div>
+<div class="card"><h3>{{ stats.instructors }}</h3>instructors</div><div class="card"><h3>{{ stats.courses }}</h3>courses</div></div>
+<p><a class="btn" href="{{ url_for('courses.create_course') }}">+ New course</a> <a class="btn" href="{{ url_for('courses.list_courses') }}">All courses</a></p>
+<div class="card"><h3>Recent audit log</h3><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th></tr>
+{% for a in audit %}<tr><td>{{ a.occurred_at.strftime('%d %b %H:%M:%S') }}</td><td>{{ a.actor_id or 'system' }}</td><td>{{ a.action }}</td><td>{{ a.target_type }} {{ a.target_id or '' }}</td></tr>{% endfor %}</table></div>{% endblock %}

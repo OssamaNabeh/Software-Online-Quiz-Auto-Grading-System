@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Users{% endblock %}
+{% block content %}<h2>User management</h2>
+<div class="card"><h3>Create instructor</h3>
+<form method="post" action="{{ url_for('admin.create_instructor') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="ci_name">Full name</label><input id="ci_name" name="full_name" maxlength="100" required>
+<label for="ci_email">Email</label><input id="ci_email" name="email" type="email" maxlength="150" required>
+<label for="ci_pw">Initial password (min 8 characters)</label><input id="ci_pw" name="password" type="password" required>
+<p><button>Create instructor</button></p></form></div>
+<form method="get" class="card"><label for="q">Search (name, email, university ID)</label><input id="q" name="q" value="{{ f_q }}">
+<label for="role">Role</label><select id="role" name="role"><option value="">All</option>{% for r in roles %}<option value="{{ r }}" {% if r == f_role %}selected{% endif %}>{{ r|lower }}</option>{% endfor %}</select>
+<label for="status">Status</label><select id="status" name="status"><option value="">All</option><option value="ACTIVE" {% if f_status == 'ACTIVE' %}selected{% endif %}>active</option><option value="DEACTIVATED" {% if f_status == 'DEACTIVATED' %}selected{% endif %}>deactivated</option></select>
+<p><button>Filter</button></p></form>
+<div class="card"><table><tr><th>Name</th><th>Email</th><th>Univ. ID</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+{% for u in users %}<tr><td>{{ u.full_name }}</td><td>{{ u.email }}</td><td>{{ u.university_id or '' }}</td><td>{{ u.role|lower }}</td><td>{{ u.account_status|lower }}</td><td>
+{% if u.user_id != current_user.user_id %}
+<form method="post" action="{{ url_for('admin.set_role', user_id=u.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select name="role" aria-label="Role">{% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r|lower }}</option>{% endfor %}</select><button>Change role</button></form>
+<form method="post" action="{{ url_for('admin.set_status', user_id=u.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if u.account_status == 'ACTIVE' %}<input type="hidden" name="status" value="DEACTIVATED"><button class="danger">Deactivate</button>{% else %}<input type="hidden" name="status" value="ACTIVE"><button>Activate</button>{% endif %}</form>
+<form method="post" action="{{ url_for('admin.delete_user', user_id=u.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete</button></form>
+{% else %}<small>(you)</small>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">No users match.</td></tr>{% endfor %}</table></div>{% endblock %}

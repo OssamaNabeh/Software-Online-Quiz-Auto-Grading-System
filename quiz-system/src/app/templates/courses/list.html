@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Courses{% endblock %}
+{% block content %}<h2>Courses</h2>{% if current_user.role == 'ADMIN' %}<p><a class="btn" href="{{ url_for('courses.create_course') }}">+ New course</a></p>{% endif %}
+<div class="card"><table><tr><th>Code</th><th>Title</th><th>Term</th><th>Instructor</th><th></th></tr>
+{% for c in courses %}<tr><td>{{ c.code }}</td><td>{{ c.title }}</td><td>{{ c.term }}</td><td>{{ c.instructor.full_name }}</td>
+<td>{% if current_user.role == 'INSTRUCTOR' %}<a href="{{ url_for('courses.enrollments', course_id=c.course_id) }}">Enrollment</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5">No courses.</td></tr>{% endfor %}</table></div>{% endblock %}
