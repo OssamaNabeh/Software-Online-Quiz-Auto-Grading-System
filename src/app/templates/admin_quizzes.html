@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Quizzes{% endblock %}
+{% block content %}<h2>Quizzes – reassign responsible instructor</h2>
+<div class="card"><table><tr><th>Title</th><th>Course</th><th>Status</th><th>Responsible instructor</th><th>Reassign to</th></tr>
+{% for q in quizzes %}<tr><td>{{ q.title }}</td><td>{{ q.course.code }}</td><td>{{ q.status|lower }}</td><td>{{ owners.get(q.instructor_id, '?') }}</td><td>
+<form method="post" action="{{ url_for('admin.reassign_quiz', quiz_id=q.quiz_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<select name="instructor_id" aria-label="New instructor">{% for i in instructors %}<option value="{{ i.user_id }}" {% if i.user_id == q.instructor_id %}selected{% endif %}>{{ i.full_name }}</option>{% endfor %}</select><button>Reassign</button></form></td></tr>
+{% else %}<tr><td colspan="5">No quizzes yet.</td></tr>{% endfor %}</table></div>{% endblock %}

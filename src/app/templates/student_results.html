@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Results{% endblock %}
+{% block content %}<h2>Results – {{ quiz.title }}</h2>
+{% if not data.rows %}
+<div class="card"><h3>Results not released yet</h3><p>Your instructor has not released the grades for this quiz.</p></div>
+{% else %}
+<div class="card"><h3>Official grade</h3>
+<p style="font-size:32px;margin:6px 0"><strong>{{ '%.1f'|format(data.official.grade.percentage) }}%</strong></p>
+<p>Policy: {{ data.policy }} – attempt {{ data.official.attempt.attempt_number }}
+({{ '%.1f'|format(data.official.grade.total_score) }} / {{ '%.1f'|format(data.official.grade.max_score) }})</p>
+<small>Only your own attempts that your instructor has released are shown.</small></div>
+<div class="card"><h3>My attempts</h3><table><tr><th>Attempt</th><th>Submitted</th><th>Score</th><th>Percent</th><th></th></tr>
+{% for r in data.rows %}<tr><td>{{ r.attempt.attempt_number }}</td><td>{{ r.attempt.submitted_at.strftime('%d %b %Y %H:%M') if r.attempt.submitted_at else '' }}</td>
+<td>{{ '%.1f'|format(r.grade.total_score) }} / {{ '%.1f'|format(r.grade.max_score) }}</td><td>{{ '%.1f'|format(r.grade.percentage) }}%</td>
+<td>{% if data.show_feedback %}<a href="{{ url_for('student_results.attempt_detail', attempt_id=r.attempt.attempt_id) }}">Answer feedback</a>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endif %}
+<p><a class="btn" href="{{ url_for('dashboard.student_dashboard') }}">Back to dashboard</a></p>{% endblock %}

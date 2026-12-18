@@ -1,0 +1,11 @@
+.git
+.github
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.flask_session/
+quiz.db
+tests/
+docs/
+*.zip

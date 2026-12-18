@@ -6,8 +6,8 @@
 {% if current_user %}
  {% if current_user.role == 'STUDENT' %}<a href="{{ url_for('dashboard.student_dashboard') }}">Dashboard</a>{% endif %}
  {% if current_user.role == 'INSTRUCTOR' %}<a href="{{ url_for('dashboard.instructor_dashboard') }}">Dashboard</a><a href="{{ url_for('courses.list_courses') }}">Courses</a>{% endif %}
- {% if current_user.role == 'ADMIN' %}<a href="{{ url_for('dashboard.admin_dashboard') }}">Dashboard</a><a href="{{ url_for('courses.list_courses') }}">Courses</a><a href="{{ url_for('dashboard.audit_log') }}">Audit log</a>{% endif %}
- <span class="sp"></span><span>{{ current_user.full_name }} ({{ current_user.role|lower }})</span>
+ {% if current_user.role == 'ADMIN' %}<a href="{{ url_for('dashboard.admin_dashboard') }}">Dashboard</a><a href="{{ url_for('courses.list_courses') }}">Courses</a><a href="{{ url_for('dashboard.audit_log') }}">Audit log</a><a href="{{ url_for('admin.users') }}">Users</a><a href="{{ url_for('admin.quizzes') }}">Quizzes</a>{% endif %}
+ <a href="{{ url_for('profile.view_profile') }}">Profile</a><span class="sp"></span><span>{{ current_user.full_name }} ({{ current_user.role|lower }})</span>
  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Log out</button></form>
 {% endif %}</nav>
 <main>

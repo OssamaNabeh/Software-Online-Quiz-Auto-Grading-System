@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}My profile{% endblock %}
+{% block content %}<h2>My profile</h2>
+<div class="card"><p><strong>Email:</strong> {{ current_user.email }}<br>
+<strong>Role:</strong> {{ current_user.role|lower }}{% if current_user.university_id %}<br><strong>University ID:</strong> {{ current_user.university_id }}{% endif %}</p>
+<small>Your email, role and university ID cannot be changed here.</small></div>
+<div class="card"><h3>Change name</h3>
+<form method="post" action="{{ url_for('profile.update_name') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="full_name">Full name</label><input id="full_name" name="full_name" value="{{ current_user.full_name }}" maxlength="100" required>
+<p><button>Save name</button></p></form></div>
+<div class="card"><h3>Change password</h3>
+<form method="post" action="{{ url_for('profile.change_password') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="current_password">Current password</label><input id="current_password" name="current_password" type="password" required>
+<label for="new_password">New password (min 8 characters)</label><input id="new_password" name="new_password" type="password" required>
+<label for="confirm_password">Confirm new password</label><input id="confirm_password" name="confirm_password" type="password" required>
+<p><button>Change password</button></p></form></div>{% endblock %}

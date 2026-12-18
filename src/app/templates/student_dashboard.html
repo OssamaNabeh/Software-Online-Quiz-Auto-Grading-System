@@ -9,4 +9,5 @@
 {% if r.status.can_start %}<form method="post" action="/quizzes/{{ q.quiz_id }}/start"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Start</button></form>
 {% elif r.status.can_resume %}<form method="post" action="/quizzes/{{ q.quiz_id }}/start"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Resume</button></form>
 {% else %}<button disabled>{% if r.status.label == 'Upcoming' %}Not open yet{% else %}Unavailable{% endif %}</button>{% endif %}
+{% if r.status.attempts_made %}<p><a href="{{ url_for('student_results.quiz_results', quiz_id=q.quiz_id) }}">View results</a></p>{% endif %}
 </div>{% endfor %}</div>{% endblock %}
