@@ -1,17 +1,19 @@
 
-from flask import Blueprint, request, jsonify, session
+from flask import Blueprint, request, jsonify
 from sqlalchemy import text
-from src.app.extensions import db
-from src.app.models.question import Question
-from src.app.models.question_bank import QuestionBank
+from ..extensions import db
+from ..models.quiz import Question, QuestionBank
+from ..utils.security import current_user
 
 question_bp = Blueprint("questions", __name__, url_prefix="/questions")
+bp = question_bp
 
 
 def get_instructor_id():
-    if session.get("role") != "INSTRUCTOR":
+    user = current_user()
+    if user is None or user.role != "INSTRUCTOR":
         return None
-    return session.get("user_id")
+    return user.user_id
 
 
 @question_bp.route("/", methods=["POST"])

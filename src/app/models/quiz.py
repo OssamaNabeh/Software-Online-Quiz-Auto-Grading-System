@@ -1,114 +1,62 @@
+"""Quiz-content models. Table structure is FIXED by the Phase 3 data dictionary.
+Person B extends these classes with their methods (validation, locking, publish rules...).
+Person A only uses Quiz for the student dashboard (FR-10)."""
+from ..extensions import db
+from ..utils.clock import now
 
-from datetime import datetime
-from src.app.extensions import db
+
+class QuestionBank(db.Model):
+    __tablename__ = "question_banks"
+    bank_id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    topic = db.Column(db.String(100), nullable=True)
+    instructor_id = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    is_archived = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class Question(db.Model):
+    __tablename__ = "questions"
+    question_id = db.Column(db.Integer, primary_key=True)
+    bank_id = db.Column(db.Integer, db.ForeignKey("question_banks.bank_id"), nullable=False)
+    copied_from_id = db.Column(db.Integer, db.ForeignKey("questions.question_id"), nullable=True)
+    text = db.Column(db.Text, nullable=False)
+    type = db.Column(db.Enum("SINGLE_CHOICE", "MULTIPLE_SELECT", "TRUE_FALSE", name="question_type"), nullable=False)
+    options = db.Column(db.JSON, nullable=False)
+    correct_answer = db.Column(db.JSON, nullable=False)
+    points = db.Column(db.Numeric(6, 2), nullable=False, default=1)
+    difficulty = db.Column(db.Enum("EASY", "MEDIUM", "HARD", name="difficulty"), nullable=False, default="MEDIUM")
+    topic = db.Column(db.String(100), nullable=True)
+    status = db.Column(db.Enum("ACTIVE", "ARCHIVED", name="question_status"), nullable=False, default="ACTIVE")
+    is_locked = db.Column(db.Boolean, nullable=False, default=False)
 
 
 class Quiz(db.Model):
-
     __tablename__ = "quizzes"
-
-    quiz_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-
-    course_id = db.Column(
-        db.Integer,
-        db.ForeignKey("courses.course_id"),
-        nullable=False
+    __table_args__ = (
+        db.CheckConstraint("duration_minutes BETWEEN 1 AND 300", name="ck_quiz_duration"),
+        db.CheckConstraint("opens_at < closes_at", name="ck_quiz_window"),
     )
-
-    instructor_id = db.Column(
-        db.Integer,
-        db.ForeignKey("users.user_id"),
-        nullable=False
-    )
-
+    quiz_id = db.Column(db.Integer, primary_key=True)
+    course_id = db.Column(db.Integer, db.ForeignKey("courses.course_id"), nullable=False)
+    instructor_id = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
     title = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text, nullable=True)
-
     duration_minutes = db.Column(db.SmallInteger, nullable=False)
     opens_at = db.Column(db.DateTime, nullable=False)
     closes_at = db.Column(db.DateTime, nullable=False)
+    status = db.Column(db.Enum("DRAFT", "PUBLISHED", name="quiz_status"), nullable=False, default="DRAFT")
+    shuffle_questions = db.Column(db.Boolean, nullable=False, default=False)
+    grade_policy = db.Column(db.Enum("FIRST", "LATEST", "BEST", name="grade_policy"), nullable=False, default="FIRST")
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
 
-    status = db.Column(
-        db.Enum("DRAFT", "PUBLISHED", name="quiz_status"),
-        nullable=False,
-        default="DRAFT"
-    )
+    course = db.relationship("Course", foreign_keys=[course_id])
 
-    shuffle_questions = db.Column(
-        db.Boolean,
-        nullable=False,
-        default=False
-    )
 
-    grade_policy = db.Column(
-        db.Enum("FIRST", "LATEST", "BEST", name="grade_policy"),
-        nullable=False,
-        default="FIRST"
-    )
-
-    created_at = db.Column(
-        db.DateTime,
-        nullable=False,
-        default=datetime.utcnow
-    )
-
-    quiz_questions = db.relationship(
-        "QuizQuestion",
-        back_populates="quiz",
-        cascade="all, delete-orphan",
-        order_by="QuizQuestion.position"
-    )
-
-    def validate(self):
-
-        if not self.title or not self.title.strip():
-            raise ValueError("Quiz title is required")
-
-        if not 1 <= self.duration_minutes <= 300:
-            raise ValueError("Duration must be between 1 and 300 minutes")
-
-        if self.opens_at >= self.closes_at:
-            raise ValueError("Closing time must be after opening time")
-
-        total_window = (self.closes_at - self.opens_at).total_seconds() / 60
-
-        if total_window < self.duration_minutes:
-            raise ValueError("Quiz window must be at least as long as its duration")
-
-        if self.grade_policy not in ["FIRST", "LATEST", "BEST"]:
-            raise ValueError("Invalid grade policy")
-
-        return True
-
-    def publish(self):
-
-        self.validate()
-
-        if not self.quiz_questions:
-            raise ValueError("A quiz must contain at least one question")
-
-        self.status = "PUBLISHED"
-
-    def unpublish(self):
-        self.status = "DRAFT"
-
-    def add_question(self, question, position, points_override=None):
-
-        if self.status == "PUBLISHED":
-            raise ValueError("Unpublish the quiz before editing its questions")
-
-        if question.status != "ACTIVE":
-            raise ValueError("Archived questions cannot be added")
-
-        if any(q.question_id == question.question_id for q in self.quiz_questions):
-            raise ValueError("Question already exists in this quiz")
-
-        quiz_question = QuizQuestion(
-            question=question,
-            position=position,
-            points_override=points_override
-        )
-
-        self.quiz_questions.append(quiz_question)
-
-        return quiz_question
+class QuizQuestion(db.Model):
+    __tablename__ = "quiz_questions"
+    quiz_question_id = db.Column(db.Integer, primary_key=True)
+    quiz_id = db.Column(db.Integer, db.ForeignKey("quizzes.quiz_id"), nullable=False)
+    question_id = db.Column(db.Integer, db.ForeignKey("questions.question_id"), nullable=False)
+    position = db.Column(db.SmallInteger, nullable=False)
+    points_override = db.Column(db.Numeric(6, 2), nullable=True)

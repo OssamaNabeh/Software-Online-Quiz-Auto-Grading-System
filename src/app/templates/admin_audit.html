@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Audit log{% endblock %}
+{% block content %}<h2>Audit log</h2>
+<form method="get" class="card"><label for="action">Filter by action (e.g. ACCESS_DENIED)</label><input id="action" name="action" value="{{ action }}"><p><button>Filter</button></p></form>
+<div class="card"><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr>
+{% for a in rows %}<tr><td>{{ a.occurred_at.strftime('%d %b %Y %H:%M:%S') }}</td><td>{{ a.actor_id or 'system' }}</td><td>{{ a.action }}</td><td>{{ a.target_type }} {{ a.target_id or '' }}</td><td>{{ a.details or '' }}</td></tr>
+{% else %}<tr><td colspan="5">No entries.</td></tr>{% endfor %}</table></div>{% endblock %}

@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Quiz System{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head><body>
+<nav><strong>Quiz System</strong><a href="{{ url_for('dashboard.faq') }}">Help</a>
+{% if current_user %}
+ {% if current_user.role == 'STUDENT' %}<a href="{{ url_for('dashboard.student_dashboard') }}">Dashboard</a>{% endif %}
+ {% if current_user.role == 'INSTRUCTOR' %}<a href="{{ url_for('dashboard.instructor_dashboard') }}">Dashboard</a><a href="{{ url_for('courses.list_courses') }}">Courses</a>{% endif %}
+ {% if current_user.role == 'ADMIN' %}<a href="{{ url_for('dashboard.admin_dashboard') }}">Dashboard</a><a href="{{ url_for('courses.list_courses') }}">Courses</a><a href="{{ url_for('dashboard.audit_log') }}">Audit log</a>{% endif %}
+ <span class="sp"></span><span>{{ current_user.full_name }} ({{ current_user.role|lower }})</span>
+ <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Log out</button></form>
+{% endif %}</nav>
+<main>
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="toast {{ cat }}" role="alert">{{ m }}</div>{% endfor %}{% endwith %}
+{% block content %}{% endblock %}</main></body></html>

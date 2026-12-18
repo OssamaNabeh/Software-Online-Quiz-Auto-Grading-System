@@ -1,21 +1,22 @@
 
-from flask import Blueprint, request, jsonify, session
-from src.app.extensions import db
-from src.app.models.question_bank import QuestionBank
-from src.app.models.question import Question
-from flask import render_template
+from flask import Blueprint, request, jsonify, render_template
+from ..extensions import db
+from ..models.quiz import QuestionBank, Question
+from ..utils.security import current_user
 
 question_bank_bp = Blueprint(
     "question_banks",
     __name__,
     url_prefix="/question-banks"
 )
+bp = question_bank_bp
 
 
 def get_instructor_id():
-    if session.get("role") != "INSTRUCTOR":
+    user = current_user()
+    if user is None or user.role != "INSTRUCTOR":
         return None
-    return session.get("user_id")
+    return user.user_id
 
 
 @question_bank_bp.route("/", methods=["GET"])

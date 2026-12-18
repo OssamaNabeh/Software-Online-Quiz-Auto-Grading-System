@@ -1,20 +1,20 @@
 
 from datetime import datetime
-from flask import Blueprint, request, jsonify, session, render_template
+from flask import Blueprint, request, jsonify, render_template
 from sqlalchemy import text
-from src.app.extensions import db
-from src.app.models.quiz import Quiz
-from src.app.models.quiz_question import QuizQuestion
-from src.app.models.question import Question
-from src.app.models.question_bank import QuestionBank
+from ..extensions import db
+from ..models.quiz import Quiz, QuizQuestion, Question, QuestionBank
+from ..utils.security import current_user
 
 quiz_bp = Blueprint("quizzes", __name__, url_prefix="/quizzes")
+bp = quiz_bp
 
 
 def get_instructor_id():
-    if session.get("role") != "INSTRUCTOR":
+    user = current_user()
+    if user is None or user.role != "INSTRUCTOR":
         return None
-    return session.get("user_id")
+    return user.user_id
 
 
 def parse_datetime(value):
