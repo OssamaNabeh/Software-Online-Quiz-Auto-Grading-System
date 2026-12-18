@@ -1,11 +1,19 @@
 """
-AttemptController — Flask Blueprint for FR-11, FR-12, FR-13, and FR-15 (Person C).
+AttemptController — Flask Blueprint for FR-11 to FR-17 & FR-19 (Person C).
 
 Routes (integrated with Person A's student_dashboard.html & security.py):
-  - POST /quizzes/<quiz_id>/start      -> Start or resume attempt (FR-11, FR-15)
-  - GET  /attempts/<attempt_id>/take   -> Render QuizTakingView (FR-11, FR-12)
-  - POST /attempts/<attempt_id>/answer -> Autosave one answer (FR-12)
-  - POST /attempts/<attempt_id>/submit -> Submit once + Auto-Grade (FR-13, FR-14, NFR-01)
+  - POST /quizzes/<quiz_id>/start                           -> Start or resume attempt (FR-11, FR-15)
+  - GET  /attempts/<attempt_id>/take                        -> Render QuizTakingView (FR-11, FR-12)
+  - POST /attempts/<attempt_id>/answer                      -> Autosave one answer (FR-12)
+  - POST /attempts/<attempt_id>/submit                      -> Submit once + Auto-Grade (FR-13, FR-14, NFR-01)
+  - POST /quizzes/<quiz_id>/authorizations                  -> Grant extra attempt (FR-16)
+  - GET  /quizzes/<quiz_id>/authorizations                  -> List quiz authorizations (FR-16)
+  - POST /authorizations/<authorization_id>/revoke          -> Revoke unused authorization (FR-16)
+  - GET  /quizzes/<quiz_id>/students/<student_id>/history   -> Attempt history & derived grades (FR-17)
+  - POST /quizzes/<quiz_id>/visibility                      -> Release or hide results (FR-19)
+  - POST /quizzes/<quiz_id>/results/release                 -> Convenience alias to release results (FR-19)
+  - POST /quizzes/<quiz_id>/results/hide                    -> Convenience alias to hide results (FR-19)
+  - GET  /quizzes/<quiz_id>/visibility                      -> List visibility history for quiz (FR-19)
 """
 
 from __future__ import annotations
@@ -17,9 +25,21 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models.attempt import Answer, AttemptAuthorization, QuizAttempt
+from ..models.attempt import (
+    Answer,
+    AttemptAuthorization,
+    Grade,
+    QuizAttempt,
+    attempt_history,
+    best_grade,
+    first_grade,
+    latest_grade,
+    official_grade,
+)
 from ..models.course import Course
 from ..models.quiz import Question, Quiz, QuizQuestion
+from ..models.user import User
+from ..models.visibility import ResultVisibilitySetting
 from ..utils.clock import now
 from ..utils.security import current_user, log_audit, roles_required
 from .grading_controller import GradingController
@@ -431,3 +451,353 @@ def _build_attempt_json(
         else None,
         "questions": questions,
     }
+
+
+def _request_data() -> dict[str, Any]:
+    if request.is_json:
+        return request.get_json(silent=True) or {}
+    return dict(request.form)
+
+
+def _parse_bool(value: Any, default: bool = False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _serialize_grade(grade: Grade | None) -> dict[str, Any] | None:
+    if grade is None:
+        return None
+    return {
+        "grade_id": grade.grade_id,
+        "attempt_id": grade.attempt_id,
+        "total_score": float(grade.total_score),
+        "max_score": float(grade.max_score),
+        "percentage": float(grade.percentage),
+        "finalized_at": grade.finalized_at.isoformat(),
+        "is_released": ResultVisibilitySetting.is_released(grade),
+        "show_answer_feedback": ResultVisibilitySetting.shows_answer_feedback(grade),
+    }
+
+
+def _serialize_authorization(auth: AttemptAuthorization) -> dict[str, Any]:
+    return {
+        "authorization_id": auth.authorization_id,
+        "quiz_id": auth.quiz_id,
+        "student_id": auth.student_id,
+        "instructor_id": auth.instructor_id,
+        "reason": auth.reason,
+        "granted_at": auth.granted_at.isoformat(),
+        "expires_at": auth.expires_at.isoformat() if auth.expires_at else None,
+        "status": auth.status,
+        "consumed_at": auth.consumed_at.isoformat() if auth.consumed_at else None,
+    }
+
+
+def _serialize_visibility(setting: ResultVisibilitySetting) -> dict[str, Any]:
+    return {
+        "setting_id": setting.setting_id,
+        "quiz_id": setting.quiz_id,
+        "instructor_id": setting.instructor_id,
+        "student_id": setting.student_id,
+        "state": setting.state,
+        "released_at": setting.released_at.isoformat(),
+        "covers_grades_finalized_through": setting.covers_grades_finalized_through.isoformat(),
+        "show_answer_feedback": setting.show_answer_feedback,
+    }
+
+
+def _require_owned_quiz(quiz_id: int, instructor: User):
+    quiz = db.session.get(Quiz, quiz_id)
+    if quiz is None:
+        return None, (jsonify({"error": "Quiz not found."}), 404)
+    if quiz.instructor_id != instructor.user_id:
+        log_audit("ACCESS_DENIED", "QUIZ", target_id=quiz_id, details={"reason": "NOT_OWNER"})
+        return None, (jsonify({"error": "Forbidden: you are not the responsible instructor for this quiz."}), 403)
+    return quiz, None
+
+
+# ---------------------------------------------------------------------------
+# FR-16: Instructor-Authorized Additional Attempt
+# ---------------------------------------------------------------------------
+
+@bp.route("/quizzes/<int:quiz_id>/authorizations", methods=["POST"])
+@roles_required("INSTRUCTOR")
+def grant_authorization(quiz_id: int) -> Any:
+    """FR-16: Responsible instructor grants one extra attempt to one enrolled student with a reason."""
+    instructor = current_user()
+    quiz, err = _require_owned_quiz(quiz_id, instructor)
+    if err is not None:
+        return err
+
+    data = _request_data()
+    raw_student_id = data.get("student_id")
+    reason = (data.get("reason") or "").strip()
+    raw_expires = data.get("expires_at")
+
+    if raw_student_id is None or str(raw_student_id).strip() == "":
+        return jsonify({"error": "student_id is required."}), 400
+    try:
+        student_id = int(raw_student_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid student_id."}), 400
+
+    if not reason:
+        return jsonify({"error": "A mandatory reason is required to grant an extra attempt."}), 400
+    if len(reason) > 500:
+        return jsonify({"error": "Reason must be 500 characters or fewer."}), 400
+
+    student = db.session.get(User, student_id)
+    if student is None or student.role != "STUDENT":
+        return jsonify({"error": "Student not found."}), 404
+
+    course = db.session.get(Course, quiz.course_id)
+    if course is None or not course.is_enrolled(student_id):
+        return jsonify({"error": "Student is not enrolled in this quiz's course."}), 400
+
+    current = now()
+    expires_at = None
+    if raw_expires not in (None, ""):
+        try:
+            expires_at = datetime.fromisoformat(str(raw_expires))
+        except ValueError:
+            return jsonify({"error": "Invalid expires_at format; expected ISO-8601 datetime."}), 400
+        if expires_at <= current:
+            return jsonify({"error": "expires_at must be in the future."}), 400
+
+    # Earlier attempts must be finalized before granting an extra attempt (FR-16)
+    active = QuizAttempt.query.filter_by(
+        quiz_id=quiz_id, student_id=student_id, status="IN_PROGRESS"
+    ).first()
+    if active is not None:
+        if current > active.deadline_at:
+            _finalize_and_grade(active.attempt_id, "AUTO_SUBMITTED", active.deadline_at, actor_id=None)
+        else:
+            return jsonify({"error": "Student has an in-progress attempt that is not finalized yet."}), 409
+
+    # Avoid stacking multiple unused authorizations for the same student & quiz
+    existing_unused = AttemptAuthorization.query.filter_by(
+        quiz_id=quiz_id, student_id=student_id, status="UNUSED"
+    ).all()
+    if any(a.expires_at is None or current <= a.expires_at for a in existing_unused):
+        return jsonify({"error": "Student already has an unused authorization for this quiz."}), 409
+
+    auth = AttemptAuthorization(
+        quiz_id=quiz_id,
+        student_id=student_id,
+        instructor_id=instructor.user_id,
+        reason=reason,
+        granted_at=current,
+        expires_at=expires_at,
+        status="UNUSED",
+    )
+    db.session.add(auth)
+    db.session.commit()
+
+    log_audit(
+        "ATTEMPT_AUTHORIZED",
+        "ATTEMPT_AUTHORIZATION",
+        target_id=auth.authorization_id,
+        details={"quiz_id": quiz_id, "student_id": student_id, "reason": reason},
+    )
+
+    if _wants_json():
+        return jsonify({"authorization": _serialize_authorization(auth)}), 201
+    flash("Additional attempt authorized.", "success")
+    return redirect(request.referrer or url_for("dashboard.instructor_dashboard"))
+
+
+@bp.route("/quizzes/<int:quiz_id>/authorizations", methods=["GET"])
+@roles_required("INSTRUCTOR")
+def list_authorizations(quiz_id: int) -> Any:
+    """FR-16: List all attempt authorizations for an instructor's quiz."""
+    instructor = current_user()
+    quiz, err = _require_owned_quiz(quiz_id, instructor)
+    if err is not None:
+        return err
+
+    auths = (
+        AttemptAuthorization.query.filter_by(quiz_id=quiz.quiz_id)
+        .order_by(AttemptAuthorization.granted_at.desc(), AttemptAuthorization.authorization_id.desc())
+        .all()
+    )
+    return jsonify({"authorizations": [_serialize_authorization(a) for a in auths]}), 200
+
+
+@bp.route("/authorizations/<int:authorization_id>/revoke", methods=["POST"])
+@roles_required("INSTRUCTOR")
+def revoke_authorization(authorization_id: int) -> Any:
+    """FR-16: Revoke an UNUSED authorization (authorizations are never deleted)."""
+    instructor = current_user()
+    auth = db.session.get(AttemptAuthorization, authorization_id)
+    if auth is None:
+        return jsonify({"error": "Authorization not found."}), 404
+
+    _, err = _require_owned_quiz(auth.quiz_id, instructor)
+    if err is not None:
+        return err
+
+    if auth.status != "UNUSED":
+        return jsonify({"error": f"Cannot revoke authorization with status {auth.status}."}), 409
+
+    auth.status = "REVOKED"
+    db.session.commit()
+
+    log_audit(
+        "ATTEMPT_AUTHORIZATION_REVOKED",
+        "ATTEMPT_AUTHORIZATION",
+        target_id=auth.authorization_id,
+        details={"quiz_id": auth.quiz_id, "student_id": auth.student_id},
+    )
+
+    if _wants_json():
+        return jsonify({"authorization": _serialize_authorization(auth)}), 200
+    flash("Authorization revoked.", "info")
+    return redirect(request.referrer or url_for("dashboard.instructor_dashboard"))
+
+
+# ---------------------------------------------------------------------------
+# FR-17: Attempt History & Derived Grades Query Endpoint
+# ---------------------------------------------------------------------------
+
+@bp.route("/quizzes/<int:quiz_id>/students/<int:student_id>/history", methods=["GET"])
+@roles_required("INSTRUCTOR")
+def student_attempt_history(quiz_id: int, student_id: int) -> Any:
+    """FR-17: Return all preserved attempts and derived first/latest/best/official grades."""
+    instructor = current_user()
+    quiz, err = _require_owned_quiz(quiz_id, instructor)
+    if err is not None:
+        return err
+
+    attempts = attempt_history(quiz.quiz_id, student_id)
+    items = []
+    for att in attempts:
+        grade = Grade.query.filter_by(attempt_id=att.attempt_id).first()
+        items.append(
+            {
+                "attempt_id": att.attempt_id,
+                "attempt_number": att.attempt_number,
+                "authorization_id": att.authorization_id,
+                "started_at": att.started_at.isoformat(),
+                "deadline_at": att.deadline_at.isoformat(),
+                "submitted_at": att.submitted_at.isoformat() if att.submitted_at else None,
+                "status": att.status,
+                "grade": _serialize_grade(grade),
+            }
+        )
+
+    return jsonify(
+        {
+            "quiz_id": quiz.quiz_id,
+            "student_id": student_id,
+            "grade_policy": quiz.grade_policy,
+            "attempts": items,
+            "first_grade": _serialize_grade(first_grade(quiz.quiz_id, student_id)),
+            "latest_grade": _serialize_grade(latest_grade(quiz.quiz_id, student_id)),
+            "best_grade": _serialize_grade(best_grade(quiz.quiz_id, student_id)),
+            "official_grade": _serialize_grade(official_grade(quiz, student_id)),
+        }
+    ), 200
+
+
+# ---------------------------------------------------------------------------
+# FR-19: Result Visibility Control (Release / Hide)
+# ---------------------------------------------------------------------------
+
+def _apply_visibility(quiz_id: int, forced_state: str | None = None) -> Any:
+    instructor = current_user()
+    quiz, err = _require_owned_quiz(quiz_id, instructor)
+    if err is not None:
+        return err
+
+    data = _request_data()
+    state = (forced_state or data.get("state") or "").strip().upper()
+    if state not in ("RELEASED", "HIDDEN"):
+        return jsonify({"error": "state must be 'RELEASED' or 'HIDDEN'."}), 400
+
+    raw_student_id = data.get("student_id")
+    student_id = None
+    if raw_student_id not in (None, ""):
+        try:
+            student_id = int(raw_student_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid student_id."}), 400
+        student = db.session.get(User, student_id)
+        if student is None or student.role != "STUDENT":
+            return jsonify({"error": "Student not found."}), 404
+        course = db.session.get(Course, quiz.course_id)
+        if course is None or not course.is_enrolled(student_id):
+            return jsonify({"error": "Student is not enrolled in this quiz's course."}), 400
+
+    show_feedback = _parse_bool(data.get("show_answer_feedback"), default=False)
+    if state == "HIDDEN":
+        show_feedback = False
+
+    current = now()
+    setting = ResultVisibilitySetting(
+        quiz_id=quiz.quiz_id,
+        instructor_id=instructor.user_id,
+        student_id=student_id,
+        state=state,
+        released_at=current,
+        covers_grades_finalized_through=current,
+        show_answer_feedback=show_feedback,
+    )
+    db.session.add(setting)
+    db.session.commit()
+
+    log_audit(
+        "RESULTS_RELEASED" if state == "RELEASED" else "RESULTS_HIDDEN",
+        "RESULT_VISIBILITY",
+        target_id=setting.setting_id,
+        details={
+            "quiz_id": quiz.quiz_id,
+            "student_id": student_id,
+            "show_answer_feedback": show_feedback,
+        },
+    )
+
+    if _wants_json():
+        return jsonify({"visibility": _serialize_visibility(setting)}), 201
+    flash("Results released." if state == "RELEASED" else "Results hidden.", "success")
+    return redirect(request.referrer or url_for("dashboard.instructor_dashboard"))
+
+
+@bp.route("/quizzes/<int:quiz_id>/visibility", methods=["POST"])
+@roles_required("INSTRUCTOR")
+def set_result_visibility(quiz_id: int) -> Any:
+    """FR-19: Release or hide quiz results (for all students or a single student)."""
+    return _apply_visibility(quiz_id)
+
+
+@bp.route("/quizzes/<int:quiz_id>/results/release", methods=["POST"])
+@roles_required("INSTRUCTOR")
+def release_results(quiz_id: int) -> Any:
+    """FR-19 convenience endpoint: release results for all students or one student."""
+    return _apply_visibility(quiz_id, forced_state="RELEASED")
+
+
+@bp.route("/quizzes/<int:quiz_id>/results/hide", methods=["POST"])
+@roles_required("INSTRUCTOR")
+def hide_results(quiz_id: int) -> Any:
+    """FR-19 convenience endpoint: hide results for all students or one student."""
+    return _apply_visibility(quiz_id, forced_state="HIDDEN")
+
+
+@bp.route("/quizzes/<int:quiz_id>/visibility", methods=["GET"])
+@roles_required("INSTRUCTOR")
+def list_result_visibility(quiz_id: int) -> Any:
+    """FR-19: Return visibility setting history for an instructor's quiz."""
+    instructor = current_user()
+    quiz, err = _require_owned_quiz(quiz_id, instructor)
+    if err is not None:
+        return err
+
+    settings = (
+        ResultVisibilitySetting.query.filter_by(quiz_id=quiz.quiz_id)
+        .order_by(ResultVisibilitySetting.released_at.desc(), ResultVisibilitySetting.setting_id.desc())
+        .all()
+    )
+    return jsonify({"settings": [_serialize_visibility(s) for s in settings]}), 200

@@ -230,3 +230,18 @@ def test_take_quiz_html_page_renders(client, world):
     assert "Time Remaining" in html
     assert "Question navigator" in html
     assert "Confirm &amp; submit" in html
+    assert "quiz_take.js" in html
+
+
+def test_nfr01_and_nfr03_client_script_guards(client):
+    js_res = client.get("/static/js/quiz_take.js")
+    assert js_res.status_code == 200
+    js = js_res.get_data(as_text=True)
+    # NFR-01: single-flight submission lock & immediate disable
+    assert "isSubmitting" in js
+    assert "setInputsDisabled(true)" in js
+    assert 'aria-busy' in js
+    # NFR-03: graceful error handling via toast notifications without crashes
+    assert "showToast" in js
+    assert "Network connection lost, please try again." in js
+    assert "safeParseJson" in js

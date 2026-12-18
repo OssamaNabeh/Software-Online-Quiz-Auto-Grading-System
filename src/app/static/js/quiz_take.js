@@ -1,9 +1,65 @@
 /**
- * Quiz-Taking Client Script (FR-12 Countdown & Autosave, FR-13 / NFR-01 Submit Lock).
+ * Quiz-Taking Client Script (FR-12 Countdown & Autosave, FR-13 / NFR-01 Submit Lock,
+ * NFR-03 Graceful Error Handling via Notification Toasts).
  * Sends X-CSRF-Token header on every POST request to match Person A's CSRF protection.
  */
 
 (function () {
+  // -------------------------------------------------------------------------
+  // NFR-03: Reusable accessible toast notifications (zero crashes on errors)
+  // -------------------------------------------------------------------------
+  function getToastContainer() {
+    let container = document.getElementById("toast-container");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "toast-container";
+      container.className = "toast-container";
+      container.setAttribute("aria-live", "polite");
+      container.setAttribute("aria-atomic", "true");
+      document.body.appendChild(container);
+    }
+    return container;
+  }
+
+  function showToast(message, type = "info", durationMs) {
+    const container = getToastContainer();
+    const toast = document.createElement("div");
+    toast.className = `js-toast js-toast-${type}`;
+    toast.setAttribute("role", type === "error" ? "alert" : "status");
+
+    const text = document.createElement("span");
+    text.textContent = message;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "js-toast-close";
+    closeBtn.setAttribute("aria-label", "Dismiss notification");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => toast.remove());
+
+    toast.appendChild(text);
+    toast.appendChild(closeBtn);
+    container.appendChild(toast);
+
+    const ttl = typeof durationMs === "number" ? durationMs : type === "error" ? 6000 : 4000;
+    if (ttl > 0) {
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+      }, ttl);
+    }
+    return toast;
+  }
+
+  window.showToast = showToast;
+
+  async function safeParseJson(res) {
+    try {
+      return await res.json();
+    } catch (_err) {
+      return {};
+    }
+  }
+
   const timerBox = document.getElementById("timer-box");
   const countdownEl = document.getElementById("countdown");
   const form = document.getElementById("quiz-form");
@@ -21,7 +77,16 @@
   const csrfToken = timerBox.dataset.csrfToken || "";
   const questionCards = Array.from(document.querySelectorAll(".question-card"));
   let remainingSeconds = parseInt(timerBox.dataset.remainingSeconds, 10) || 0;
+  let isSubmitting = false;
   let isSubmitted = false;
+
+  // NFR-03: Friendly offline/online status toasts
+  window.addEventListener("offline", () => {
+    showToast("Network connection lost, please try again.", "error");
+  });
+  window.addEventListener("online", () => {
+    showToast("Connection restored. You may continue your quiz.", "success");
+  });
 
   function updateNavigatorProgress() {
     let answeredCount = 0;
@@ -51,15 +116,21 @@
   }
 
   function showBanner(message, type) {
+    if (!banner) return;
     banner.textContent = message;
     banner.className = `banner ${type}`;
   }
 
-  function lockAllInputs() {
+  function setInputsDisabled(disabled) {
     document.querySelectorAll(".answer-input").forEach((input) => {
-      input.disabled = true;
+      input.disabled = disabled;
     });
-    submitBtn.disabled = true;
+    if (submitBtn) {
+      submitBtn.disabled = disabled;
+      submitBtn.setAttribute("aria-busy", disabled ? "true" : "false");
+    }
+    if (confirmSubmitBtn) confirmSubmitBtn.disabled = disabled;
+    if (cancelSubmitBtn) cancelSubmitBtn.disabled = disabled;
   }
 
   function tickTimer() {
@@ -67,7 +138,7 @@
     if (remainingSeconds <= 60) timerBox.classList.add("warning");
     if (remainingSeconds <= 0) {
       clearInterval(timerInterval);
-      if (!isSubmitted) submitQuiz(true);
+      if (!isSubmitted && !isSubmitting) submitQuiz(true);
       return;
     }
     remainingSeconds -= 1;
@@ -78,15 +149,17 @@
 
   document.querySelectorAll(".answer-input").forEach((input) => {
     input.addEventListener("change", async () => {
-      if (isSubmitted) return;
+      if (isSubmitted || isSubmitting) return;
       const qqId = input.dataset.qqId;
       const badge = document.getElementById(`save-badge-${qqId}`);
       const selected = Array.from(
         document.querySelectorAll(`input[name="q_${qqId}"]:checked`)
       ).map((el) => el.value);
 
-      badge.textContent = "Saving...";
-      badge.className = "save-badge saving";
+      if (badge) {
+        badge.textContent = "Saving...";
+        badge.className = "save-badge saving";
+      }
 
       try {
         const res = await fetch(`/attempts/${attemptId}/answer`, {
@@ -100,34 +173,50 @@
             selected_options: selected,
           }),
         });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (!res.ok) {
-          showBanner(data.error || "Could not save answer.", "error");
+          const errMsg = data.error || "Could not save answer. Please try again.";
+          if (badge) {
+            badge.textContent = "Save failed";
+            badge.className = "save-badge error";
+          }
+          showBanner(errMsg, "error");
+          showToast(errMsg, "error");
           if (res.status === 409) {
             isSubmitted = true;
-            lockAllInputs();
+            setInputsDisabled(true);
           }
           return;
         }
-        badge.textContent = "Saved";
-        badge.className = "save-badge saved";
+        if (badge) {
+          badge.textContent = "Saved";
+          badge.className = "save-badge saved";
+        }
         updateNavigatorProgress();
         if (typeof data.remaining_seconds === "number") {
           remainingSeconds = data.remaining_seconds;
         }
       } catch (_err) {
-        badge.textContent = "Save failed";
-        showBanner("Network error while saving answer. Please retry.", "error");
+        if (badge) {
+          badge.textContent = "Save failed";
+          badge.className = "save-badge error";
+        }
+        const netMsg = "Network connection lost, please try again.";
+        showBanner(netMsg, "error");
+        showToast(netMsg, "error");
       }
     });
   });
 
+  // NFR-01: Single-flight double-submission guard
   async function submitQuiz(isAuto) {
-    if (isSubmitted) return;
-    isSubmitted = true;
+    if (isSubmitted || isSubmitting) return;
+    isSubmitting = true;
     if (confirmModal) confirmModal.classList.add("hidden");
-    lockAllInputs();
-    submitBtn.textContent = isAuto ? "Time Expired — Submitting..." : "Submitting...";
+    setInputsDisabled(true);
+    if (submitBtn) {
+      submitBtn.textContent = isAuto ? "Time Expired — Submitting..." : "Submitting...";
+    }
 
     try {
       const res = await fetch(`/attempts/${attemptId}/submit`, {
@@ -137,22 +226,42 @@
           "X-CSRF-Token": csrfToken,
         },
       });
-      const data = await res.json();
-      clearInterval(timerInterval);
+      const data = await safeParseJson(res);
       if (res.ok) {
-        showBanner(data.message || "Answers received.", "success");
-        submitBtn.textContent = "Submitted";
+        isSubmitted = true;
+        clearInterval(timerInterval);
+        const okMsg = data.message || "Answers received.";
+        showBanner(okMsg, "success");
+        showToast(okMsg, "success");
+        if (submitBtn) {
+          submitBtn.textContent = "Submitted";
+          submitBtn.setAttribute("aria-busy", "false");
+        }
       } else {
-        showBanner(data.error || "Submission failed.", "error");
+        const errMsg = data.error || "Submission failed. Please try again.";
+        showBanner(errMsg, "error");
+        showToast(errMsg, "error");
+        if (res.status === 409) {
+          isSubmitted = true;
+        } else {
+          isSubmitting = false;
+          setInputsDisabled(false);
+          if (submitBtn) submitBtn.textContent = "Submit Quiz";
+        }
       }
     } catch (_err) {
-      showBanner("Network error during submission.", "error");
+      isSubmitting = false;
+      setInputsDisabled(false);
+      if (submitBtn) submitBtn.textContent = "Submit Quiz";
+      const netMsg = "Network connection lost, please try again.";
+      showBanner(netMsg, "error");
+      showToast(netMsg, "error");
     }
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (isSubmitted) return;
+    if (isSubmitted || isSubmitting) return;
     const unanswered = updateNavigatorProgress();
     if (confirmModal && confirmMessage) {
       confirmMessage.textContent =
@@ -166,9 +275,14 @@
   });
 
   if (cancelSubmitBtn) {
-    cancelSubmitBtn.addEventListener("click", () => confirmModal.classList.add("hidden"));
+    cancelSubmitBtn.addEventListener("click", () => {
+      if (!isSubmitting && confirmModal) confirmModal.classList.add("hidden");
+    });
   }
   if (confirmSubmitBtn) {
-    confirmSubmitBtn.addEventListener("click", () => submitQuiz(false));
+    confirmSubmitBtn.addEventListener("click", () => {
+      if (isSubmitted || isSubmitting) return;
+      submitQuiz(false);
+    });
   }
 })();
