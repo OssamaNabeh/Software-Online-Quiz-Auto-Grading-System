@@ -12,6 +12,7 @@ CONTROLLER_MODULES = [
     "quiz_controller",            # B  - FR-07, FR-08, FR-09
     "attempt_controller",         # C  - FR-11, FR-12, FR-13 (+ FR-15)
     "grading_controller",         # C  - FR-14 (internal call, may expose no routes)
+    "instructor_review_controller", #B - FR-18,21 (Instructor review of attempts)
 ]
 
 
