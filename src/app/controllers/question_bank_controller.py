@@ -130,11 +130,7 @@ def update_bank(bank_id):
     if not instructor_id:
         return jsonify({"error": "Instructor login required"}), 403
 
-    bank = QuestionBank.query.filter_by(
-        bank_id=bank_id,
-        instructor_id=instructor_id,
-        is_archived=False
-    ).first()
+    bank = bank_repo.get_active_owned(bank_id, instructor_id)
 
     if not bank:
         return jsonify({"error": "Question bank not found"}), 404
@@ -150,16 +146,16 @@ def update_bank(bank_id):
         if "topic" in data:
             bank.topic = data["topic"]
 
-        db.session.commit()
+        bank_repo.commit()
 
         return jsonify({"message": "Question bank updated successfully"}), 200
 
     except ValueError as error:
-        db.session.rollback()
+        bank_repo.rollback()
         return jsonify({"error": str(error)}), 400
 
     except Exception:
-        db.session.rollback()
+        bank_repo.rollback()
         return jsonify({"error": "Could not update question bank"}), 500
 
 
@@ -171,17 +167,13 @@ def archive_bank(bank_id):
     if not instructor_id:
         return jsonify({"error": "Instructor login required"}), 403
 
-    bank = QuestionBank.query.filter_by(
-        bank_id=bank_id,
-        instructor_id=instructor_id,
-        is_archived=False
-    ).first()
+    bank = bank_repo.get_active_owned(bank_id, instructor_id)
 
     if not bank:
         return jsonify({"error": "Question bank not found"}), 404
 
     bank.archive()
-    db.session.commit()
+    bank_repo.commit()
 
     return jsonify({"message": "Question bank archived successfully"}), 200
 
