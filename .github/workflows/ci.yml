@@ -16,8 +16,8 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run the automated unit tests
-        run: python -m pytest -q
+      - name: Run automated unit & integration tests with coverage (>= 80%)
+        run: python -m pytest --cov=src/app/controllers --cov=src/app/repositories --cov-report=term-missing --cov-fail-under=80 -q
 
   docker:
     name: Docker build and check

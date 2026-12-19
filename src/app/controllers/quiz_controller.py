@@ -380,6 +380,7 @@ def delete_quiz(quiz_id):
     if attempts_exist:
         return jsonify({"error": "A quiz with attempts cannot be deleted"}), 400
 
+    QuizQuestion.query.filter_by(quiz_id=quiz.quiz_id).delete()
     db.session.delete(quiz)
     db.session.commit()
 
