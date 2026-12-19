@@ -9,14 +9,19 @@ import tempfile
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for, abort
 
-from .config import Config
+from .config import Config, resolve_config
 from .extensions import db, server_session
 from .utils.clock import now
 
 
-def create_app(config_object=None):
+def create_app(config_name=None):
+    """Flask Application Factory (Bonus 1B).
+
+    Accepts a profile name ('development', 'testing', 'production'), a config
+    class/object (e.g., TestingConfig / TestConfig), or None (reads APP_CONFIG).
+    """
     app = Flask(__name__)
-    app.config.from_object(config_object or Config)
+    app.config.from_object(resolve_config(config_name))
 
     session_dir = app.config.get("SESSION_FILE_DIR")
     if not session_dir or app.config.get("TESTING"):
