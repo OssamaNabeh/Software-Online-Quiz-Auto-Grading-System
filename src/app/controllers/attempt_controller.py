@@ -40,11 +40,13 @@ from ..models.course import Course
 from ..models.quiz import Question, Quiz, QuizQuestion
 from ..models.user import User
 from ..models.visibility import ResultVisibilitySetting
+from ..repositories import AttemptRepository
 from ..utils.clock import now
 from ..utils.security import current_user, log_audit, roles_required
 from .grading_controller import GradingController
 
 bp = Blueprint("attempts", __name__)
+attempt_repo = AttemptRepository()
 
 
 def _wants_json() -> bool:
@@ -78,19 +80,8 @@ def _finalize_and_grade(
     actor_id: int | None = None,
 ) -> tuple[QuizAttempt | None, bool]:
     """FR-13 & NFR-01: Atomically finalize IN_PROGRESS -> SUBMITTED/AUTO_SUBMITTED and grade."""
-    updated = (
-        db.session.query(QuizAttempt)
-        .filter(
-            QuizAttempt.attempt_id == attempt_id,
-            QuizAttempt.status == "IN_PROGRESS",
-        )
-        .update(
-            {"status": final_status, "submitted_at": submitted_at},
-            synchronize_session=False,
-        )
-    )
-    db.session.commit()
-    attempt = db.session.get(QuizAttempt, attempt_id)
+    updated = attempt_repo.finalize_atomic(attempt_id, final_status, submitted_at)
+    attempt = attempt_repo.get_by_id(attempt_id)
     if updated == 0 or attempt is None:
         return attempt, False
 
@@ -108,14 +99,7 @@ def _finalize_and_grade(
 def auto_submit_expired_attempts(current: datetime | None = None) -> int:
     """Background timer job (FR-13 / UC-19): auto-submit & grade all expired attempts."""
     ts = current or now()
-    expired = (
-        QuizAttempt.query.filter(
-            QuizAttempt.status == "IN_PROGRESS",
-            QuizAttempt.deadline_at <= ts,
-        )
-        .order_by(QuizAttempt.deadline_at.asc())
-        .all()
-    )
+    expired = attempt_repo.list_expired_in_progress(ts)
     count = 0
     for attempt in expired:
         _, transitioned = _finalize_and_grade(
