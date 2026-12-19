@@ -1,7 +1,7 @@
 
 from flask import Blueprint, request, jsonify, render_template
-from ..extensions import db
-from ..models.quiz import QuestionBank, Question
+from ..models.quiz import QuestionBank
+from ..repositories import QuestionBankRepository, QuestionRepository
 from ..utils.security import current_user
 
 question_bank_bp = Blueprint(
@@ -10,6 +10,8 @@ question_bank_bp = Blueprint(
     url_prefix="/question-banks"
 )
 bp = question_bank_bp
+bank_repo = QuestionBankRepository()
+question_repo = QuestionRepository()
 
 
 def get_instructor_id():
@@ -27,10 +29,7 @@ def list_banks():
     if not instructor_id:
         return jsonify({"error": "Instructor login required"}), 403
 
-    banks = QuestionBank.query.filter_by(
-        instructor_id=instructor_id,
-        is_archived=False
-    ).order_by(QuestionBank.created_at.desc()).all()
+    banks = bank_repo.list_active_by_instructor(instructor_id)
 
     result = []
 
@@ -66,8 +65,8 @@ def create_bank():
 
         bank.validate()
 
-        db.session.add(bank)
-        db.session.commit()
+        bank_repo.add(bank)
+        bank_repo.commit()
 
         return jsonify({
             "message": "Question bank created successfully",
@@ -75,11 +74,11 @@ def create_bank():
         }), 201
 
     except (ValueError, TypeError) as error:
-        db.session.rollback()
+        bank_repo.rollback()
         return jsonify({"error": str(error)}), 400
 
     except Exception:
-        db.session.rollback()
+        bank_repo.rollback()
         return jsonify({"error": "Could not create question bank"}), 500
 
 
@@ -91,11 +90,7 @@ def get_bank(bank_id):
     if not instructor_id:
         return jsonify({"error": "Instructor login required"}), 403
 
-    bank = QuestionBank.query.filter_by(
-        bank_id=bank_id,
-        instructor_id=instructor_id,
-        is_archived=False
-    ).first()
+    bank = bank_repo.get_active_owned(bank_id, instructor_id)
 
     if not bank:
         return jsonify({"error": "Question bank not found"}), 404
@@ -103,18 +98,7 @@ def get_bank(bank_id):
     topic = request.args.get("topic")
     difficulty = request.args.get("difficulty")
 
-    query = Question.query.filter_by(
-        bank_id=bank_id,
-        status="ACTIVE"
-    )
-
-    if topic:
-        query = query.filter(Question.topic == topic)
-
-    if difficulty:
-        query = query.filter(Question.difficulty == difficulty)
-
-    questions = query.order_by(Question.question_id.desc()).all()
+    questions = question_repo.list_active_in_bank(bank_id, topic=topic, difficulty=difficulty)
 
     result = []
 

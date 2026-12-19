@@ -9,37 +9,35 @@ from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
 
-from ..extensions import db
-from ..models.attempt import Answer, Grade, QuizAttempt
-from ..models.quiz import Question, QuizQuestion
+from ..models.attempt import Answer, Grade
+from ..repositories import AnswerRepository, AttemptRepository, GradeRepository, QuizRepository
 from ..strategies.grading_strategy import get_grading_strategy
 from ..utils.clock import now
 
 
 class GradingController:
-    @staticmethod
-    def grade_attempt(attempt_id: int) -> Grade:
-        attempt = db.session.get(QuizAttempt, attempt_id)
+    attempt_repo = AttemptRepository()
+    grade_repo = GradeRepository()
+    quiz_repo = QuizRepository()
+    answer_repo = AnswerRepository()
+
+    @classmethod
+    def grade_attempt(cls, attempt_id: int) -> Grade:
+        attempt = cls.attempt_repo.get_by_id(attempt_id)
         if attempt is None:
             raise ValueError(f"Attempt {attempt_id} not found.")
         if attempt.status not in ("SUBMITTED", "AUTO_SUBMITTED"):
             raise ValueError(f"Attempt {attempt_id} must be finalized before grading.")
 
         # Idempotent guard (Business Rule C: grades are immutable and never overwritten)
-        existing_grade = Grade.query.filter_by(attempt_id=attempt_id).first()
+        existing_grade = cls.grade_repo.get_by_attempt(attempt_id)
         if existing_grade is not None:
             return existing_grade
 
-        quiz_questions = (
-            db.session.query(QuizQuestion, Question)
-            .join(Question, QuizQuestion.question_id == Question.question_id)
-            .filter(QuizQuestion.quiz_id == attempt.quiz_id)
-            .order_by(QuizQuestion.position.asc(), QuizQuestion.quiz_question_id.asc())
-            .all()
-        )
+        quiz_questions = cls.quiz_repo.list_quiz_questions_with_details(attempt.quiz_id)
         saved_by_qq = {
             ans.quiz_question_id: ans
-            for ans in Answer.query.filter_by(attempt_id=attempt_id).all()
+            for ans in cls.answer_repo.list_by_attempt(attempt_id)
         }
 
         total_score = Decimal("0.00")
@@ -70,7 +68,7 @@ class GradingController:
                 saved.is_correct = is_correct
                 saved.awarded_points = awarded
             else:
-                db.session.add(
+                cls.answer_repo.add(
                     Answer(
                         attempt_id=attempt_id,
                         quiz_question_id=qq.quiz_question_id,
@@ -96,6 +94,6 @@ class GradingController:
             percentage=percentage,
             finalized_at=graded_at,
         )
-        db.session.add(grade)
-        db.session.commit()
+        cls.grade_repo.add(grade)
+        cls.grade_repo.commit()
         return grade

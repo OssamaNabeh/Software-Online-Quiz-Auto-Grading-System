@@ -1,26 +1,32 @@
 from flask import Blueprint, jsonify, request, Response
 
-from src.app.controllers.course_controller import enrollments
-
-from ..extensions import db
-from ..models.quiz import Quiz, QuizQuestion, Question
-from ..models.attempt import QuizAttempt, Answer, Grade
-from ..models.course import Enrollment
-from ..models.user import User
+from ..repositories import (
+    AnswerRepository,
+    AttemptRepository,
+    CourseRepository,
+    GradeRepository,
+    QuestionRepository,
+    QuizRepository,
+    UserRepository,
+)
 from ..utils.security import current_user, roles_required
 from ..adapters import get_export_adapter
 
 bp = Blueprint("instructor_review", __name__,
                url_prefix="/instructor/quizzes")
 
+quiz_repo = QuizRepository()
+attempt_repo = AttemptRepository()
+answer_repo = AnswerRepository()
+grade_repo = GradeRepository()
+question_repo = QuestionRepository()
+course_repo = CourseRepository()
+user_repo = UserRepository()
+
 
 def get_owned_quiz(quiz_id):
     user = current_user()
-
-    return Quiz.query.filter_by(
-        quiz_id=quiz_id,
-        instructor_id=user.user_id
-    ).first()
+    return quiz_repo.get_owned_quiz(quiz_id, user.user_id)
 
 
 @bp.route("/<int:quiz_id>/attempts", methods=["GET"])
@@ -32,19 +38,14 @@ def list_attempts(quiz_id):
     if not quiz:
         return jsonify({"error": "Quiz not found"}), 404
 
-    attempts = QuizAttempt.query.filter_by(
-        quiz_id=quiz_id
-    ).order_by(QuizAttempt.attempt_number).all()
+    attempts = attempt_repo.list_by_quiz(quiz_id, ordered=True)
 
     result = []
 
     for attempt in attempts:
 
-        student = db.session.get(User, attempt.student_id)
-
-        grade = Grade.query.filter_by(
-            attempt_id=attempt.attempt_id
-        ).first()
+        student = user_repo.get_by_id(attempt.student_id)
+        grade = grade_repo.get_by_attempt(attempt.attempt_id)
 
         result.append({
             "attempt_id": attempt.attempt_id,
@@ -70,7 +71,7 @@ def list_attempts(quiz_id):
 @roles_required("INSTRUCTOR")
 def review_attempt(attempt_id):
 
-    attempt = db.session.get(QuizAttempt, attempt_id)
+    attempt = attempt_repo.get_by_id(attempt_id)
 
     if not attempt:
         return jsonify({"error": "Attempt not found"}), 404
@@ -80,23 +81,14 @@ def review_attempt(attempt_id):
     if not quiz:
         return jsonify({"error": "Access denied"}), 403
 
-    answers = Answer.query.filter_by(
-        attempt_id=attempt_id
-    ).all()
+    answers = answer_repo.list_by_attempt(attempt_id)
 
     result = []
 
     for answer in answers:
 
-        qq = db.session.get(
-            QuizQuestion,
-            answer.quiz_question_id
-        )
-
-        question = db.session.get(
-            Question,
-            qq.question_id
-        )
+        qq = quiz_repo.get_quiz_question(answer.quiz_question_id)
+        question = question_repo.get_by_id(qq.question_id)
 
         result.append({
             "question": question.text,
@@ -122,13 +114,8 @@ def quiz_statistics(quiz_id):
     if not quiz:
         return jsonify({"error": "Quiz not found"}), 404
 
-    enrollments = Enrollment.query.filter_by(
-        course_id=quiz.course_id
-    ).count()
-
-    attempts = QuizAttempt.query.filter_by(
-        quiz_id=quiz_id
-    ).all()
+    enrollments = course_repo.count_enrollments(quiz.course_id)
+    attempts = attempt_repo.list_by_quiz(quiz_id, ordered=False)
 
     completed = [
         a for a in attempts
@@ -143,9 +130,7 @@ def quiz_statistics(quiz_id):
 
     for attempt in completed:
 
-        grade = Grade.query.filter_by(
-            attempt_id=attempt.attempt_id
-        ).first()
+        grade = grade_repo.get_by_attempt(attempt.attempt_id)
 
         if grade:
             student_grades.setdefault(
@@ -201,14 +186,9 @@ def quiz_statistics(quiz_id):
 
     for item in quiz.quiz_questions:
 
-        answers = Answer.query.join(
-            QuizAttempt,
-            Answer.attempt_id == QuizAttempt.attempt_id
-        ).filter(
-            QuizAttempt.quiz_id == quiz_id,
-            QuizAttempt.status.in_(["SUBMITTED", "AUTO_SUBMITTED"]),
-            Answer.quiz_question_id == item.quiz_question_id
-        ).all()
+        answers = answer_repo.list_submitted_for_quiz_question(
+            quiz_id, item.quiz_question_id
+        )
 
         total = len(answers)
 
@@ -251,9 +231,7 @@ def export_grades(quiz_id):
     if not quiz:
         return jsonify({"error": "Quiz not found"}), 404
 
-    attempts = QuizAttempt.query.filter_by(
-        quiz_id=quiz_id
-    ).all()
+    attempts = attempt_repo.list_by_quiz(quiz_id, ordered=False)
 
     grades = {}
 
@@ -262,9 +240,7 @@ def export_grades(quiz_id):
         if attempt.status not in ["SUBMITTED", "AUTO_SUBMITTED"]:
             continue
 
-        grade = Grade.query.filter_by(
-            attempt_id=attempt.attempt_id
-        ).first()
+        grade = grade_repo.get_by_attempt(attempt.attempt_id)
 
         if not grade:
             continue
@@ -294,7 +270,7 @@ def export_grades(quiz_id):
         else:
             score = max(g[1] for g in student_grades)
 
-        student = db.session.get(User, student_id)
+        student = user_repo.get_by_id(student_id)
         export_rows.append([student_id, student.full_name, score])
 
     fmt = request.args.get("format", "csv")

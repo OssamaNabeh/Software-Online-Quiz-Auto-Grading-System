@@ -1,15 +1,16 @@
 """Role home pages (FR-02) and the student's available-quizzes dashboard (FR-10)."""
 from flask import Blueprint, redirect, render_template, request, url_for
 
-from ..models.audit import AuditRecord
 from ..models.availability import quiz_status_for
-from ..models.course import Course, Enrollment
-from ..models.quiz import Quiz
-from ..models.user import User
+from ..repositories import AuditRepository, CourseRepository, QuizRepository, UserRepository
 from ..utils.clock import now
 from ..utils.security import current_user, home_endpoint_for, login_required, roles_required
 
 bp = Blueprint("dashboard", __name__)
+course_repo = CourseRepository()
+quiz_repo = QuizRepository()
+user_repo = UserRepository()
+audit_repo = AuditRepository()
 
 STATUS_FILTERS = ["All", "Upcoming", "Available", "In progress", "Completed"]
 
@@ -28,11 +29,8 @@ def student_dashboard():
     """FR-10: only the student's OWN enrolled courses' published quizzes, with server-computed status."""
     student = current_user()
     at = now()
-    course_ids = [e.course_id for e in Enrollment.query.filter_by(student_id=student.user_id)]
-    quizzes = []
-    if course_ids:
-        quizzes = (Quiz.query.filter(Quiz.course_id.in_(course_ids), Quiz.status == "PUBLISHED")
-                   .order_by(Quiz.opens_at).all())
+    course_ids = course_repo.get_enrolled_course_ids(student.user_id)
+    quizzes = quiz_repo.list_published_for_courses(course_ids)
 
     rows = []
     for quiz in quizzes:
@@ -52,8 +50,8 @@ def student_dashboard():
 @roles_required("INSTRUCTOR")
 def instructor_dashboard():
     instructor = current_user()
-    courses = Course.query.filter_by(instructor_id=instructor.user_id).order_by(Course.code).all()
-    quizzes = Quiz.query.filter_by(instructor_id=instructor.user_id).order_by(Quiz.created_at.desc()).all()
+    courses = course_repo.list_by_instructor(instructor.user_id)
+    quizzes = quiz_repo.list_by_instructor(instructor.user_id)
     return render_template("instructor_dashboard.html", courses=courses, quizzes=quizzes)
 
 
@@ -61,12 +59,12 @@ def instructor_dashboard():
 @roles_required("ADMIN")
 def admin_dashboard():
     stats = {
-        "users": User.query.count(),
-        "students": User.query.filter_by(role="STUDENT").count(),
-        "instructors": User.query.filter_by(role="INSTRUCTOR").count(),
-        "courses": Course.query.count(),
+        "users": user_repo.count_all(),
+        "students": user_repo.count_by_role("STUDENT"),
+        "instructors": user_repo.count_by_role("INSTRUCTOR"),
+        "courses": course_repo.count_all(),
     }
-    audit = AuditRecord.query.order_by(AuditRecord.audit_id.desc()).limit(15).all()
+    audit = audit_repo.list_recent(limit=15)
     return render_template("admin_dashboard.html", stats=stats, audit=audit)
 
 
@@ -75,10 +73,7 @@ def admin_dashboard():
 def audit_log():
     """FR-02: administrators have audit functions."""
     action = (request.args.get("action") or "").strip()
-    query = AuditRecord.query
-    if action:
-        query = query.filter(AuditRecord.action == action)
-    rows = query.order_by(AuditRecord.audit_id.desc()).limit(200).all()
+    rows = audit_repo.list_by_action(action or None, limit=200)
     return render_template("admin_audit.html", rows=rows, action=action)
 
 
