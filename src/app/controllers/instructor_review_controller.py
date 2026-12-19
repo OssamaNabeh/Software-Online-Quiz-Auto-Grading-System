@@ -8,8 +8,7 @@ from ..models.attempt import QuizAttempt, Answer, Grade
 from ..models.course import Enrollment
 from ..models.user import User
 from ..utils.security import current_user, roles_required
-import csv
-import io
+from ..adapters import get_export_adapter
 
 bp = Blueprint("instructor_review", __name__,
                url_prefix="/instructor/quizzes")
@@ -279,15 +278,8 @@ def export_grades(quiz_id):
             (attempt.attempt_number, float(grade.percentage))
         )
 
-    output = io.StringIO()
-
-    writer = csv.writer(output)
-
-    writer.writerow([
-        "Student ID",
-        "Student Name",
-        "Score"
-    ])
+    headers = ["Student ID", "Student Name", "Score"]
+    export_rows = []
 
     for student_id, student_grades in grades.items():
 
@@ -303,18 +295,21 @@ def export_grades(quiz_id):
             score = max(g[1] for g in student_grades)
 
         student = db.session.get(User, student_id)
+        export_rows.append([student_id, student.full_name, score])
 
-        writer.writerow([
-            student_id,
-            student.full_name,
-            score
-        ])
+    fmt = request.args.get("format", "csv")
+    try:
+        adapter = get_export_adapter(fmt)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    payload = adapter.export(headers, export_rows, f"quiz_{quiz_id}_grades")
 
     return Response(
-        output.getvalue(),
-        mimetype="text/csv",
+        payload.content,
+        mimetype=payload.mimetype,
         headers={
             "Content-Disposition":
-            f"attachment; filename=quiz_{quiz_id}_grades.csv"
+            f"attachment; filename={payload.filename}"
         }
     )
